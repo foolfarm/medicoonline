@@ -1,15 +1,95 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { sendMessageToPrimario } from "./anthropic";
+import { 
+  medicalDataSchema, 
+  sendMessageRequestSchema,
+  createSessionRequestSchema,
+  type ChatMessage,
+} from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  // Create new chat session
+  app.post("/api/chat/session", async (req, res) => {
+    try {
+      const validatedData = createSessionRequestSchema.parse(req.body);
+      const session = await storage.createSession(validatedData.medicalData);
+      
+      res.json({ sessionId: session.id });
+    } catch (error) {
+      console.error("Error creating session:", error);
+      if (error instanceof Error && error.name === "ZodError") {
+        res.status(400).json({ error: "Dati non validi" });
+      } else {
+        res.status(500).json({ error: "Errore nella creazione della sessione" });
+      }
+    }
+  });
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // Send message to chat
+  app.post("/api/chat/message", async (req, res) => {
+    try {
+      const validatedData = sendMessageRequestSchema.parse(req.body);
+      const { sessionId, message } = validatedData;
+
+      // Get session
+      const session = await storage.getSession(sessionId);
+      if (!session) {
+        res.status(404).json({ error: "Sessione non trovata" });
+        return;
+      }
+
+      // Create and save user message first
+      const userMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: message,
+        timestamp: new Date(),
+      };
+      await storage.addMessageToSession(sessionId, userMessage);
+
+      // Get updated conversation history for Claude (now includes user message)
+      const updatedSession = await storage.getSession(sessionId);
+      const conversationHistory = updatedSession!.messages.map((msg) => ({
+        role: msg.role,
+        content: msg.content,
+      }));
+
+      // Send message to Primario AI
+      const aiResponse = await sendMessageToPrimario(message, {
+        medicalData: session.medicalData,
+        conversationHistory,
+      });
+
+      // Create assistant message
+      const assistantMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: aiResponse.response,
+        timestamp: new Date(),
+        isEmergency: aiResponse.isEmergency,
+      };
+
+      // Save assistant message to session
+      await storage.addMessageToSession(sessionId, assistantMessage);
+
+      res.json({
+        message: assistantMessage,
+        isEmergency: aiResponse.isEmergency,
+      });
+    } catch (error) {
+      console.error("Error sending message:", error);
+      if (error instanceof Error && error.name === "ZodError") {
+        res.status(400).json({ error: "Dati non validi" });
+      } else {
+        res.status(500).json({ 
+          error: error instanceof Error ? error.message : "Errore nell'invio del messaggio" 
+        });
+      }
+    }
+  });
 
   const httpServer = createServer(app);
-
   return httpServer;
 }

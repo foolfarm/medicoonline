@@ -68,6 +68,14 @@
 
   --destructive-foreground: 0 5% 98%;
 
+  --success: 140 55% 45%;
+
+  --success-foreground: 140 10% 98%;
+
+  --warning: 35 85% 50%;
+
+  --warning-foreground: 35 10% 98%;
+
   --input: 220 15% 75%;
   --ring: 210 65% 45%;
   --chart-1: 210 70% 42%;
@@ -166,7 +174,7 @@
 
   --popover-border: 220 12% 26%;
 
-  --primary: 210 60% 52%;
+  --primary: 210 60% 55%;
 
   --primary-foreground: 210 10% 98%;
 
@@ -185,6 +193,14 @@
   --destructive: 0 70% 55%;
 
   --destructive-foreground: 0 5% 98%;
+
+  --success: 140 50% 55%;
+
+  --success-foreground: 140 10% 98%;
+
+  --warning: 35 80% 60%;
+
+  --warning-foreground: 35 10% 98%;
 
   --input: 220 15% 35%;
   --ring: 210 60% 55%;

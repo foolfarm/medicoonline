@@ -1,37 +1,47 @@
-import { type User, type InsertUser } from "@shared/schema";
 import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import type { MedicalData, ChatSession, ChatMessage } from "@shared/schema";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  createSession(medicalData: MedicalData): Promise<ChatSession>;
+  getSession(sessionId: string): Promise<ChatSession | undefined>;
+  addMessageToSession(sessionId: string, message: ChatMessage): Promise<void>;
+  getSessionMessages(sessionId: string): Promise<ChatMessage[]>;
 }
 
 export class MemStorage implements IStorage {
-  private users: Map<string, User>;
+  private sessions: Map<string, ChatSession>;
 
   constructor() {
-    this.users = new Map();
+    this.sessions = new Map();
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async createSession(medicalData: MedicalData): Promise<ChatSession> {
+    const sessionId = randomUUID();
+    const session: ChatSession = {
+      id: sessionId,
+      medicalData,
+      messages: [],
+      createdAt: new Date(),
+      hasConsent: true,
+    };
+    this.sessions.set(sessionId, session);
+    return session;
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async getSession(sessionId: string): Promise<ChatSession | undefined> {
+    return this.sessions.get(sessionId);
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async addMessageToSession(sessionId: string, message: ChatMessage): Promise<void> {
+    const session = this.sessions.get(sessionId);
+    if (session) {
+      session.messages.push(message);
+    }
+  }
+
+  async getSessionMessages(sessionId: string): Promise<ChatMessage[]> {
+    const session = this.sessions.get(sessionId);
+    return session ? session.messages : [];
   }
 }
 
