@@ -1,4 +1,74 @@
 import { z } from "zod";
+import { pgTable, text, varchar, timestamp, jsonb, boolean, serial } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import { createInsertSchema } from "drizzle-zod";
+
+// Drizzle database tables
+export const sessions = pgTable("sessions", {
+  id: varchar("id").primaryKey(),
+  medicalData: jsonb("medical_data").notNull().$type<MedicalData>(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  hasConsent: boolean("has_consent").notNull().default(true),
+  countryCode: varchar("country_code", { length: 2 }).notNull().default("IT"),
+});
+
+export const messages = pgTable("messages", {
+  id: varchar("id").primaryKey(),
+  sessionId: varchar("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
+  role: varchar("role", { enum: ["user", "assistant"] }).notNull(),
+  content: text("content").notNull(),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+  isEmergency: boolean("is_emergency"),
+});
+
+export const auditLogs = pgTable("audit_logs", {
+  id: serial("id").primaryKey(),
+  sessionId: varchar("session_id").references(() => sessions.id, { onDelete: "set null" }),
+  messageId: varchar("message_id").references(() => messages.id, { onDelete: "set null" }),
+  eventType: varchar("event_type", { length: 50 }).notNull(),
+  redFlags: jsonb("red_flags").$type<string[]>(),
+  policyViolations: jsonb("policy_violations").$type<string[]>(),
+  severity: varchar("severity", { enum: ["low", "medium", "high", "critical"] }).notNull(),
+  metadata: jsonb("metadata").$type<Record<string, any>>(),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+});
+
+// Relations
+export const sessionsRelations = relations(sessions, ({ many }) => ({
+  messages: many(messages),
+  auditLogs: many(auditLogs),
+}));
+
+export const messagesRelations = relations(messages, ({ one, many }) => ({
+  session: one(sessions, {
+    fields: [messages.sessionId],
+    references: [sessions.id],
+  }),
+  auditLogs: many(auditLogs),
+}));
+
+export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
+  session: one(sessions, {
+    fields: [auditLogs.sessionId],
+    references: [sessions.id],
+  }),
+  message: one(messages, {
+    fields: [auditLogs.messageId],
+    references: [messages.id],
+  }),
+}));
+
+// Drizzle insert/select schemas
+export const insertSessionSchema = createInsertSchema(sessions).omit({ id: true, createdAt: true });
+export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, timestamp: true });
+export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, timestamp: true });
+
+export type Session = typeof sessions.$inferSelect;
+export type InsertSession = z.infer<typeof insertSessionSchema>;
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+export type AuditLog = typeof auditLogs.$inferSelect;
+export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 
 // Session and message schemas for anonymous chat sessions
 export const medicalDataSchema = z.object({
