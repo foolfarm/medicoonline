@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { sendMessageToPrimario } from "./anthropic";
+import { checkPolicy } from "./policy-engine";
 import { 
   medicalDataSchema, 
   sendMessageRequestSchema,
@@ -40,6 +41,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
+      // Check policy violations BEFORE processing
+      const policyCheck = checkPolicy(message);
+      
       // Create and save user message first
       const userMessage: ChatMessage = {
         id: crypto.randomUUID(),
@@ -48,6 +52,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timestamp: new Date(),
       };
       await storage.addMessageToSession(sessionId, userMessage);
+
+      // If policy violation, log and return error
+      if (!policyCheck.isAllowed) {
+        const criticalViolation = policyCheck.violations.find(
+          v => v.severity === "critical" || v.severity === "high"
+        );
+        
+        // Log violation to audit
+        await storage.logAuditEvent({
+          sessionId,
+          messageId: userMessage.id,
+          eventType: "policy_violation",
+          policyViolations: policyCheck.violations.length > 0 ? policyCheck.violations.map(v => v.type) : undefined,
+          severity: criticalViolation?.severity || "medium",
+          metadata: {
+            violations: policyCheck.violations,
+            blockedMessage: message.substring(0, 200), // Limit message length
+          },
+        });
+
+        res.status(403).json({ 
+          error: criticalViolation?.message || "Richiesta non consentita per motivi di sicurezza.",
+          violations: policyCheck.violations.map(v => ({
+            type: v.type,
+            message: v.message,
+          })),
+        });
+        return;
+      }
 
       // Get updated conversation history for Claude (now includes user message)
       const updatedSession = await storage.getSession(sessionId);
