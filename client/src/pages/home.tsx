@@ -15,14 +15,15 @@ type Step = "consent" | "medical-form" | "chat";
 export default function Home() {
   const [step, setStep] = useState<Step>("consent");
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [countryCode, setCountryCode] = useState<string>("IT");
   const { toast } = useToast();
 
   const createSessionMutation = useMutation({
-    mutationFn: async (medicalData: MedicalData) => {
+    mutationFn: async ({ medicalData, countryCode }: { medicalData: MedicalData; countryCode: string }) => {
       const response = await apiRequest(
         "POST",
         "/api/chat/session",
-        { medicalData }
+        { medicalData, countryCode }
       );
       const data: CreateSessionResponse = await response.json();
       return data;
@@ -44,8 +45,9 @@ export default function Home() {
     setStep("medical-form");
   };
 
-  const handleMedicalDataSubmit = (data: MedicalData) => {
-    createSessionMutation.mutate(data);
+  const handleMedicalDataSubmit = (data: MedicalData, country: string) => {
+    setCountryCode(country);
+    createSessionMutation.mutate({ medicalData: data, countryCode: country });
   };
 
   if (step === "consent") {
@@ -82,7 +84,7 @@ export default function Home() {
         )}
       </main>
 
-      <EmergencyButton />
+      <EmergencyButton countryCode={countryCode} />
     </div>
   );
 }

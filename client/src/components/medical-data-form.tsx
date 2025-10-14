@@ -7,7 +7,9 @@ import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, For
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
-import { ClipboardList } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ClipboardList, Globe } from "lucide-react";
+import { AVAILABLE_COUNTRIES } from "@shared/emergency-numbers";
 import type { MedicalData } from "@shared/schema";
 
 const formSchema = z.object({
@@ -22,10 +24,11 @@ const formSchema = z.object({
   medications: z.string().optional(),
   allergies: z.string().optional(),
   symptomDuration: z.string().optional(),
+  countryCode: z.string().default("IT"),
 });
 
 interface MedicalDataFormProps {
-  onSubmit: (data: MedicalData) => void;
+  onSubmit: (data: MedicalData, countryCode: string) => void;
 }
 
 export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
@@ -39,6 +42,7 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
       medications: "",
       allergies: "",
       symptomDuration: "",
+      countryCode: "IT",
     },
   });
 
@@ -67,7 +71,10 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
             </CardDescription>
           </CardHeader>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)}>
+            <form onSubmit={form.handleSubmit((data) => {
+              const { countryCode, ...medicalData } = data;
+              onSubmit(medicalData as MedicalData, countryCode);
+            })}>
               <CardContent className="space-y-6">
                 <FormField
                   control={form.control}
@@ -85,6 +92,39 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                         />
                       </FormControl>
                       <FormDescription>Età minima: 16 anni</FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="countryCode"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Paese *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger className="h-12" data-testid="select-country">
+                            <SelectValue placeholder="Seleziona paese" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {AVAILABLE_COUNTRIES.map((country) => (
+                            <SelectItem 
+                              key={country.countryCode} 
+                              value={country.countryCode}
+                              data-testid={`select-country-${country.countryCode}`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <Globe className="h-4 w-4" aria-hidden="true" />
+                                <span>{country.countryName} ({country.emergencyNumber})</span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>Per mostrarti il numero emergenza corretto</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

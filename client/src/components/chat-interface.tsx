@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Send, Loader2, ClipboardList, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,6 +21,14 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
+
+  // Fetch session info for country code
+  const { data: sessionInfo } = useQuery({
+    queryKey: [`/api/chat/session/${sessionId}`],
+    enabled: !!sessionId,
+  });
+
+  const countryCode = sessionInfo?.countryCode || "IT";
 
   const sendMessageMutation = useMutation({
     mutationFn: async (message: string) => {
@@ -81,7 +89,7 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
   }, [messages]);
 
   if (showEmergency) {
-    return <EmergencyAlert onAcknowledge={() => setShowEmergency(false)} />;
+    return <EmergencyAlert onAcknowledge={() => setShowEmergency(false)} countryCode={countryCode} />;
   }
 
   return (

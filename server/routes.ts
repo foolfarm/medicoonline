@@ -15,8 +15,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Create new chat session
   app.post("/api/chat/session", async (req, res) => {
     try {
-      const validatedData = createSessionRequestSchema.parse(req.body);
-      const session = await storage.createSession(validatedData.medicalData);
+      const { medicalData, countryCode } = req.body;
+      const validatedData = createSessionRequestSchema.parse({ medicalData });
+      const session = await storage.createSession(validatedData.medicalData, countryCode || "IT");
       
       res.json({ sessionId: session.id });
     } catch (error) {
@@ -26,6 +27,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         res.status(500).json({ error: "Errore nella creazione della sessione" });
       }
+    }
+  });
+
+  // Get session info
+  app.get("/api/chat/session/:sessionId", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const session = await storage.getSession(sessionId);
+      
+      if (!session) {
+        res.status(404).json({ error: "Sessione non trovata" });
+        return;
+      }
+
+      // Return session info without full message history
+      res.json({
+        id: session.id,
+        countryCode: session.countryCode || "IT",
+        createdAt: session.createdAt,
+      });
+    } catch (error) {
+      console.error("Error getting session:", error);
+      res.status(500).json({ error: "Errore nel recupero della sessione" });
     }
   });
 

@@ -35,7 +35,7 @@ export class DatabaseStorage implements IStorage {
     };
   }
 
-  async getSession(sessionId: string): Promise<ChatSession | undefined> {
+  async getSession(sessionId: string): Promise<(ChatSession & { countryCode?: string }) | undefined> {
     const [session] = await db
       .select()
       .from(sessions)
@@ -61,6 +61,7 @@ export class DatabaseStorage implements IStorage {
       })),
       createdAt: session.createdAt,
       hasConsent: session.hasConsent,
+      countryCode: session.countryCode,
     };
   }
 

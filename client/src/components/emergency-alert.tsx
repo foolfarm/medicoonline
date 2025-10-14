@@ -1,13 +1,17 @@
 import { AlertTriangle, Phone, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getEmergencyInfo } from "@shared/emergency-numbers";
 
 interface EmergencyAlertProps {
   onAcknowledge: () => void;
+  countryCode?: string;
 }
 
-export function EmergencyAlert({ onAcknowledge }: EmergencyAlertProps) {
+export function EmergencyAlert({ onAcknowledge, countryCode = "IT" }: EmergencyAlertProps) {
+  const emergencyInfo = getEmergencyInfo(countryCode);
+  
   const handleCall = () => {
-    window.location.href = "tel:112";
+    window.location.href = `tel:${emergencyInfo.emergencyNumber}`;
   };
 
   return (
@@ -31,7 +35,7 @@ export function EmergencyAlert({ onAcknowledge }: EmergencyAlertProps) {
 
         <div className="bg-card border-2 border-destructive rounded-lg p-8 space-y-6">
           <div>
-            <p className="text-sm text-muted-foreground mb-4">Chiama subito il numero unico di emergenza</p>
+            <p className="text-sm text-muted-foreground mb-4">Chiama subito il numero di emergenza</p>
             <Button
               size="lg"
               variant="destructive"
@@ -40,8 +44,9 @@ export function EmergencyAlert({ onAcknowledge }: EmergencyAlertProps) {
               data-testid="button-call-112"
             >
               <Phone className="h-8 w-8 mr-4" aria-hidden="true" />
-              112
+              {emergencyInfo.emergencyNumber}
             </Button>
+            <p className="text-xs text-muted-foreground mt-2">{emergencyInfo.displayName}</p>
           </div>
 
           <div className="border-t pt-6">
@@ -58,7 +63,7 @@ export function EmergencyAlert({ onAcknowledge }: EmergencyAlertProps) {
             <li>Resta in un luogo sicuro</li>
             <li>Non guidare se possibile</li>
             <li>Se necessario, chiedi aiuto a qualcuno nelle vicinanze</li>
-            <li>Mantieni la calma e segui le istruzioni dell'operatore 112</li>
+            <li>Mantieni la calma e segui le istruzioni dell'operatore {emergencyInfo.emergencyNumber}</li>
           </ul>
         </div>
 
