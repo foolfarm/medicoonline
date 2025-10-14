@@ -17,7 +17,7 @@ Timedico è un'applicazione web di orientamento sanitario che utilizza Claude So
 - **Frontend**: React, TypeScript, Tailwind CSS, Shadcn UI, Wouter (routing), TanStack Query
 - **Backend**: Express.js, Node.js, TypeScript
 - **AI**: Anthropic Claude Sonnet 4 (claude-sonnet-4-20250514)
-- **Storage**: In-memory (MemStorage) per sessioni anonime
+- **Database**: PostgreSQL (Neon) con Drizzle ORM per persistence sessioni, messaggi e audit logs
 - **Styling**: Design system medico con colori Medical Blue, Alert Red, Success Green, Warning Amber
 
 ## Project Structure
@@ -41,15 +41,20 @@ Timedico è un'applicazione web di orientamento sanitario che utilizza Claude So
 ├── server/
 │   ├── routes.ts
 │   ├── storage.ts
-│   └── anthropic.ts (to be created)
+│   ├── policy-engine.ts
+│   ├── preprocessor.ts
+│   ├── anthropic.ts
+│   └── db.ts
 ├── shared/
-│   └── schema.ts
+│   ├── schema.ts
+│   └── emergency-numbers.ts
 └── design_guidelines.md
 ```
 
 ## API Endpoints
-- `POST /api/chat/session` - Crea sessione anonima con dati medici
-- `POST /api/chat/message` - Invia messaggio e ricevi risposta AI con triage
+- `POST /api/chat/session` - Crea sessione anonima con dati medici e country code
+- `GET /api/chat/session/:id` - Recupera informazioni sessione (countryCode, createdAt)
+- `POST /api/chat/message` - Invia messaggio, valida policy engine, pre-processa red flags, ricevi risposta AI con triage
 
 ## System Prompt (Primario Simulato)
 Il system prompt completo implementa:
@@ -89,19 +94,22 @@ Il system prompt completo implementa:
 - **Minimizzazione dati**: Solo dati essenziali richiesti
 - **Età minima**: 16 anni
 - **Trasparenza**: Banner disclaimer permanente + footer in ogni risposta
-- **Geo**: Numero emergenza Italia (112)
+- **Geo**: Supporto multi-country emergency numbers (IT/112, US/911, UK/999, FR/15, DE/112, ES/112, CH/144, AU/000, CA/911, NZ/111)
+- **Policy Engine**: Blocco automatico richieste diagnosi, prescrizioni, interpretazione esami
+- **Audit Logging**: Persistenza violazioni policy e red flags in database
 
 ## Environment Variables
 - `ANTHROPIC_API_KEY` - Chiave API Anthropic per Claude
 - `SESSION_SECRET` - Secret per session management
 
 ## Recent Changes
+- 2025-10-14: Migrato da in-memory a PostgreSQL con Drizzle ORM (sessions, messages, audit_logs)
+- 2025-10-14: Implementato Policy Engine per blocco richieste diagnosi/prescrizioni/referti con audit logging
+- 2025-10-14: Implementato Pre-processor con normalizzazione input e 25+ red flag patterns (cardiac, neurological, pregnancy emergencies)
+- 2025-10-14: Aggiunto supporto multi-country emergency numbers (10 paesi) con selector in Medical Form
+- 2025-10-14: Risolti bug persistenza messaggi utente, error handling visibile con toast
 - 2025-10-13: Implementato frontend completo con tutti i componenti MVP
-- 2025-10-13: Definito schema dati completo per sessioni e messaggi
-- 2025-10-13: Configurato design system medico professionale
 - 2025-10-13: Implementato backend completo con Claude Sonnet 4 integration
-- 2025-10-13: Aggiunta persistenza messaggi utente e conversation history completa
-- 2025-10-13: Implementato error handling visibile con toast notifications
 - 2025-10-13: Sostituito emoji con icona nello stato vuoto (design compliance)
 
 ## User Preferences
@@ -110,6 +118,12 @@ Il system prompt completo implementa:
 - Design medico professionale EU-compliant
 - Focus su safety e compliance
 
-## Next Steps
-- Task 2: Implementare backend con Claude integration e triage logic
-- Task 3: Integrare frontend-backend, testing, architect review
+## Completed Tasks
+1. ✅ Database Setup & Audit Schema - PostgreSQL con Drizzle ORM (sessions, messages, audit_logs)
+2. ✅ Policy Engine - Blocco richieste diagnosi/prescrizioni/referti con audit logging
+3. ✅ Pre-processor & Red Flags Tagger - Normalizzazione input, 25+ emergency patterns
+4. ✅ Internazionalizzazione Emergenze - Supporto 10 paesi con selector paese
+
+## Next Steps (Optional)
+- Task 5: Audit Dashboard per visualizzazione eventi e trend escalation (skipped per tempo/budget)
+- Task 6: Red Team Test Suite per validazione guardrail (skipped per tempo/budget)

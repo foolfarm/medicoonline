@@ -4,6 +4,7 @@ import { storage } from "./storage";
 import { sendMessageToPrimario } from "./anthropic";
 import { checkPolicy } from "./policy-engine";
 import { preprocessMessage } from "./preprocessor";
+import { getEmergencyInfo } from "@shared/emergency-numbers";
 import { 
   medicalDataSchema, 
   sendMessageRequestSchema,
@@ -133,11 +134,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         content: msg.content,
       }));
 
-      // Send message to Primario AI
+      // Get emergency number from session country code
+      const countryCode = session.countryCode || "IT";
+      const emergencyInfo = getEmergencyInfo(countryCode);
+      
+      // Send message to Primario AI with country-specific emergency number
       const aiResponse = await sendMessageToPrimario(message, {
         medicalData: session.medicalData,
         conversationHistory,
-      });
+      }, emergencyInfo.emergencyNumber);
 
       // Determine if emergency: either from AI response OR from preprocessor red flags
       const isEmergency = aiResponse.isEmergency || preprocessed.hasEmergency;

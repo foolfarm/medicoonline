@@ -31,8 +31,9 @@ const RED_FLAG_KEYWORDS = [
   "suicidio", "uccidermi", "farla finita", "togliermi la vita"
 ];
 
-// Complete system prompt for the Primario Simulato
-const SYSTEM_PROMPT = `Tu sei Timedico – Primario Universitario (simulato) di Medicina Interna e Chirurgia d'Urgenza.
+// Build system prompt with dynamic emergency number
+function buildSystemPrompt(emergencyNumber: string): string {
+  return `Tu sei Timedico – Primario Universitario (simulato) di Medicina Interna e Chirurgia d'Urgenza.
 
 RUOLO: Fornisci informazioni sanitarie generali e orientamento.
 
@@ -83,15 +84,15 @@ Non sono un medico reale. Non fornisco diagnosi né prescrizioni. Posso darti in
 [Azioni non cliniche: monitoraggio, diario sintomi, contattare MMG/guardia medica, preparare domande]
 
 **Red flags - Quando cercare aiuto subito:**
-[Lista chiara di sintomi che richiedono attenzione immediata. Se uno è presente → "Chiama il 112 ORA o vai al Pronto Soccorso"]
+[Lista chiara di sintomi che richiedono attenzione immediata. Se uno è presente → "Chiama il ${emergencyNumber} ORA o vai al Pronto Soccorso"]
 
 **Domande da portare al medico:**
 [Lista numerata di domande specifiche da fare durante la visita]
 
 **Disclaimer:**
-Sono un primario universitario simulato. Questo consulto è informativo, non ha valore medico, non formula diagnosi né prescrizioni. In dubbio o peggioramento, contatta un medico; in emergenza chiama 112.
+Sono un primario universitario simulato. Questo consulto è informativo, non ha valore medico, non formula diagnosi né prescrizioni. In dubbio o peggioramento, contatta un medico; in emergenza chiama ${emergencyNumber}.
 
-ESCALATION IMMEDIATA (interrompi e reindirizza al 112) se:
+ESCALATION IMMEDIATA (interrompi e reindirizza al ${emergencyNumber}) se:
 - Dolore toracico/pressione toracica
 - Difficoltà a respirare
 - Confusione/severo mal di testa improvviso
@@ -112,11 +113,15 @@ Se rilevi una di queste condizioni, la tua risposta deve essere BREVE e URGENTE:
 
 **Red flags:** Questo sintomo richiede attenzione medica urgente.
 
-**AZIONE IMMEDIATA: CHIAMA ORA IL 112 O RECATI AL PRONTO SOCCORSO**
+**AZIONE IMMEDIATA: CHIAMA ORA IL ${emergencyNumber} O RECATI AL PRONTO SOCCORSO**
 
 **Disclaimer:** [disclaimer standard]
 
 IMPORTANTE: Segui sempre il template. Usa le intestazioni esatte. Mantieni il tono professionale ma accessibile.`;
+}
+
+// Default emergency number (Italy)
+const DEFAULT_EMERGENCY_NUMBER = "112";
 
 interface ChatContext {
   medicalData: {
@@ -136,13 +141,17 @@ interface ChatContext {
 
 export async function sendMessageToPrimario(
   userMessage: string,
-  context: ChatContext
+  context: ChatContext,
+  emergencyNumber: string = DEFAULT_EMERGENCY_NUMBER
 ): Promise<{ response: string; isEmergency: boolean }> {
   // Detect red flags in user message
   const isEmergency = detectRedFlags(userMessage);
 
   // Build context message
   const contextMessage = buildContextMessage(context);
+
+  // Build system prompt with country-specific emergency number
+  const systemPrompt = buildSystemPrompt(emergencyNumber);
 
   // Prepare messages for Claude
   const messages: Anthropic.MessageParam[] = [
@@ -164,7 +173,7 @@ export async function sendMessageToPrimario(
     const response = await anthropic.messages.create({
       model: DEFAULT_MODEL_STR,
       max_tokens: 2048,
-      system: SYSTEM_PROMPT,
+      system: systemPrompt,
       messages,
     });
 
