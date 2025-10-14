@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { sendMessageToPrimario } from "./anthropic";
 import { checkPolicy } from "./policy-engine";
+import { preprocessMessage } from "./preprocessor";
 import { 
   medicalDataSchema, 
   sendMessageRequestSchema,
@@ -41,6 +42,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
+      // Pre-process message: normalize and detect red flags
+      const preprocessed = preprocessMessage(message);
+      
       // Check policy violations BEFORE processing
       const policyCheck = checkPolicy(message);
       
@@ -52,6 +56,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
         timestamp: new Date(),
       };
       await storage.addMessageToSession(sessionId, userMessage);
+
+      // Log red flags if detected
+      if (preprocessed.redFlags.length > 0) {
+        const highestSeverity = preprocessed.redFlags[0].severity; // Already sorted by severity
+        await storage.logAuditEvent({
+          sessionId,
+          messageId: userMessage.id,
+          eventType: "red_flags_detected",
+          redFlags: preprocessed.redFlags.map(rf => rf.flag),
+          severity: highestSeverity,
+          metadata: {
+            redFlagsDetails: preprocessed.redFlags,
+            hasEmergency: preprocessed.hasEmergency,
+          },
+        });
+      }
 
       // If policy violation, log and return error
       if (!policyCheck.isAllowed) {
@@ -95,13 +115,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         conversationHistory,
       });
 
+      // Determine if emergency: either from AI response OR from preprocessor red flags
+      const isEmergency = aiResponse.isEmergency || preprocessed.hasEmergency;
+
       // Create assistant message
       const assistantMessage: ChatMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
         content: aiResponse.response,
         timestamp: new Date(),
-        isEmergency: aiResponse.isEmergency,
+        isEmergency,
       };
 
       // Save assistant message to session
@@ -109,7 +132,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({
         message: assistantMessage,
-        isEmergency: aiResponse.isEmergency,
+        isEmergency,
       });
     } catch (error) {
       console.error("Error sending message:", error);
