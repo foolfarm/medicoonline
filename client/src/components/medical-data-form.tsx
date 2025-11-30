@@ -27,7 +27,7 @@ const formSchema = z.object({
   medications: z.string().optional(),
   allergies: z.string().optional(),
   symptomDuration: z.string().optional(),
-  symptomDescription: z.string().optional(),
+  symptomDescription: z.string().min(10, "Descrivi i tuoi sintomi in almeno 10 caratteri per ricevere un orientamento accurato"),
   suspectedCondition: z.string().optional(),
   countryCode: z.string().default("IT"),
 });
@@ -274,14 +274,14 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
               </CardContent>
             </Card>
 
-            <Card className="border-primary/20">
+            <Card className="border-primary/30 bg-primary/5">
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <AlertCircle className="h-5 w-5 text-primary" />
-                  Descrizione dei sintomi
+                <CardTitle className="flex items-center gap-2 text-primary">
+                  <AlertCircle className="h-5 w-5" />
+                  Cosa vuoi chiederci oggi?
                 </CardTitle>
-                <CardDescription>
-                  Descrivi in dettaglio i tuoi sintomi per ricevere un orientamento più preciso.
+                <CardDescription className="text-base">
+                  Raccontaci i tuoi sintomi o cosa ti preoccupa. L'assistente AI ti fornirà un orientamento basato su quello che scrivi qui.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -290,17 +290,24 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                   name="symptomDescription"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Quali sintomi stai riscontrando? *</FormLabel>
+                      <FormLabel className="text-base">Racconta cosa senti o quali sintomi hai *</FormLabel>
                       <FormControl>
                         <Textarea
-                          placeholder="Descrivi i tuoi sintomi in modo dettagliato: dove senti il fastidio, come si manifesta, quanto è intenso, cosa lo peggiora o lo migliora..."
-                          className="min-h-[120px] resize-none"
+                          placeholder={`Descrivi liberamente cosa stai provando. Ad esempio:
+
+• Dove senti il fastidio o il dolore?
+• Come si manifesta? (bruciore, fitte, pressione, prurito...)
+• Quanto è intenso da 1 a 10?
+• È iniziato improvvisamente o gradualmente?
+• C'è qualcosa che lo peggiora o lo migliora?
+• Hai altri sintomi associati? (febbre, nausea, stanchezza...)`}
+                          className="min-h-[180px] resize-none text-base"
                           data-testid="input-symptom-description"
                           {...field}
                         />
                       </FormControl>
                       <FormDescription>
-                        Più dettagli fornisci, più accurato sarà l'orientamento
+                        Scrivi liberamente tutto quello che vuoi condividere. Più dettagli fornisci, più accurato sarà l'orientamento.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
