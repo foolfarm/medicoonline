@@ -106,6 +106,11 @@ Il system prompt completo implementa:
 ## Environment Variables
 - `ANTHROPIC_API_KEY` - Chiave API Anthropic per Claude
 - `SESSION_SECRET` - Secret per session management
+- `STRIPE_SECRET_KEY` - (Opzionale) Chiave segreta Stripe per pagamenti - utente ha rifiutato integrazione automatica
+- `STRIPE_PRICE_ID` - (Opzionale) ID prezzo abbonamento €5/mese
+- `STRIPE_WEBHOOK_SECRET` - (Opzionale) Secret per validazione webhook Stripe
+
+**NOTA**: L'utente ha rifiutato l'integrazione Stripe automatica. Le credenziali devono essere aggiunte manualmente come secrets se si vuole abilitare il sistema di abbonamento.
 
 ## Recent Changes
 - 2025-11-30: **Image Upload System** - Upload immagini sintomi (max 5, 10MB ciascuna) con preview, drag-drop, rimozione
