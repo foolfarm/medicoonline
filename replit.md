@@ -108,6 +108,10 @@ Il system prompt completo implementa:
 - `SESSION_SECRET` - Secret per session management
 
 ## Recent Changes
+- 2025-11-30: **Image Upload System** - Upload immagini sintomi (max 5, 10MB ciascuna) con preview, drag-drop, rimozione
+- 2025-11-30: **Symptom Description Form** - Nuova sezione "Descrizione dei sintomi" con textarea dettagliata, durata sintomi, condizione sospetta
+- 2025-11-30: **Privacy-Compliant Image Deletion** - Immagini eliminate automaticamente alla scadenza sessione (15 min), headers no-cache, 410 Gone per accessi post-scadenza
+- 2025-11-30: **Medical Data Form Redesign** - Form riorganizzato in 3 sezioni: Informazioni base, Descrizione sintomi, Info mediche aggiuntive
 - 2025-11-30: **Stripe Integration** - Sistema pagamenti €5/mese con webhook handlers e product seeding
 - 2025-11-30: **Landing Page** - Hero con pricing, AI features (algoritmi clinici, banche dati mediche, linee guida sanitarie), garanzie privacy
 - 2025-11-30: **Session Timer** - Countdown 15 minuti visibile, warning a 60s, modal scadenza con DELETE automatico server-side
