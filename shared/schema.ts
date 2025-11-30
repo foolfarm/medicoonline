@@ -37,10 +37,29 @@ export const auditLogs = pgTable("audit_logs", {
   timestamp: timestamp("timestamp").notNull().defaultNow(),
 });
 
+// Session images - photos uploaded by users (deleted with session)
+export const sessionImages = pgTable("session_images", {
+  id: varchar("id").primaryKey(),
+  sessionId: varchar("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
+  filename: varchar("filename", { length: 255 }).notNull(),
+  originalName: varchar("original_name", { length: 255 }).notNull(),
+  mimeType: varchar("mime_type", { length: 100 }).notNull(),
+  size: serial("size").notNull(),
+  uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
+});
+
 // Relations
 export const sessionsRelations = relations(sessions, ({ many }) => ({
   messages: many(messages),
   auditLogs: many(auditLogs),
+  images: many(sessionImages),
+}));
+
+export const sessionImagesRelations = relations(sessionImages, ({ one }) => ({
+  session: one(sessions, {
+    fields: [sessionImages.sessionId],
+    references: [sessions.id],
+  }),
 }));
 
 export const messagesRelations = relations(messages, ({ one, many }) => ({
@@ -66,6 +85,7 @@ export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
 export const insertSessionSchema = createInsertSchema(sessions).omit({ id: true, createdAt: true });
 export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, timestamp: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, timestamp: true });
+export const insertSessionImageSchema = createInsertSchema(sessionImages).omit({ id: true, uploadedAt: true });
 
 export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;
@@ -73,6 +93,8 @@ export type Message = typeof messages.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
+export type SessionImage = typeof sessionImages.$inferSelect;
+export type InsertSessionImage = z.infer<typeof insertSessionImageSchema>;
 
 // Session and message schemas for anonymous chat sessions
 export const medicalDataSchema = z.object({
@@ -83,6 +105,8 @@ export const medicalDataSchema = z.object({
   medications: z.string().optional(),
   allergies: z.string().optional(),
   symptomDuration: z.string().optional(),
+  symptomDescription: z.string().optional(),
+  suspectedCondition: z.string().optional(),
 });
 
 export type MedicalData = z.infer<typeof medicalDataSchema>;

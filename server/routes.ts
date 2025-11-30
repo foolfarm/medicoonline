@@ -1,6 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import multer from "multer";
+import path from "path";
+import { randomUUID } from "crypto";
+import { storage, UPLOADS_PATH } from "./storage";
 import { sendMessageToAssistant } from "./anthropic";
 import { checkPolicy } from "./policy-engine";
 import { preprocessMessage } from "./preprocessor";
@@ -11,6 +14,33 @@ import {
   createSessionRequestSchema,
   type ChatMessage,
 } from "@shared/schema";
+
+// Configure multer for image uploads
+const imageStorage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, UPLOADS_PATH);
+  },
+  filename: (req, file, cb) => {
+    const uniqueSuffix = `${Date.now()}-${randomUUID()}`;
+    cb(null, `${uniqueSuffix}${path.extname(file.originalname)}`);
+  },
+});
+
+const upload = multer({
+  storage: imageStorage,
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB max
+    files: 5, // Max 5 files per upload
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Solo immagini JPEG, PNG, GIF o WebP sono consentite"));
+    }
+  },
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Create new chat session
@@ -211,6 +241,136 @@ export async function registerRoutes(app: Express): Promise<Server> {
           error: error instanceof Error ? error.message : "Errore nell'invio del messaggio" 
         });
       }
+    }
+  });
+
+  // Upload images for session
+  app.post("/api/chat/session/:sessionId/images", upload.array("images", 5), async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const session = await storage.getSession(sessionId);
+      
+      if (!session) {
+        res.status(404).json({ error: "Sessione non trovata" });
+        return;
+      }
+
+      // Check if session is expired
+      if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+        await storage.deleteSession(sessionId);
+        res.status(410).json({ error: "Sessione scaduta - dati cancellati" });
+        return;
+      }
+
+      const files = req.files as Express.Multer.File[];
+      if (!files || files.length === 0) {
+        res.status(400).json({ error: "Nessuna immagine caricata" });
+        return;
+      }
+
+      const savedImages = [];
+      for (const file of files) {
+        const savedImage = await storage.saveSessionImage(
+          sessionId,
+          file.filename,
+          file.originalname,
+          file.mimetype,
+          file.size
+        );
+        savedImages.push({
+          id: savedImage.id,
+          filename: savedImage.filename,
+          originalName: savedImage.originalName,
+          url: `/api/chat/session/${sessionId}/images/${savedImage.id}`,
+        });
+      }
+
+      res.json({ 
+        images: savedImages,
+        message: `${savedImages.length} immagine/i caricata/e con successo` 
+      });
+    } catch (error) {
+      console.error("Error uploading images:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Errore nel caricamento delle immagini" 
+      });
+    }
+  });
+
+  // Get session images list
+  app.get("/api/chat/session/:sessionId/images", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const session = await storage.getSession(sessionId);
+      
+      if (!session) {
+        res.status(404).json({ error: "Sessione non trovata" });
+        return;
+      }
+
+      // Check if session is expired
+      if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+        await storage.deleteSession(sessionId);
+        res.status(410).json({ error: "Sessione scaduta - dati cancellati" });
+        return;
+      }
+
+      const images = await storage.getSessionImages(sessionId);
+      res.json({
+        images: images.map(img => ({
+          id: img.id,
+          filename: img.filename,
+          originalName: img.originalName,
+          url: `/api/chat/session/${sessionId}/images/${img.id}`,
+        }))
+      });
+    } catch (error) {
+      console.error("Error getting images:", error);
+      res.status(500).json({ error: "Errore nel recupero delle immagini" });
+    }
+  });
+
+  // Serve individual image (with strict session expiry check)
+  app.get("/api/chat/session/:sessionId/images/:imageId", async (req, res) => {
+    try {
+      const { sessionId, imageId } = req.params;
+      const session = await storage.getSession(sessionId);
+      
+      if (!session) {
+        // Session was already deleted - image should not be accessible
+        res.status(404).json({ error: "Sessione non trovata - dati già cancellati" });
+        return;
+      }
+
+      // CRITICAL: Enforce 15-minute data retention policy
+      // If session is expired, delete ALL data and deny access
+      if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+        await storage.deleteSession(sessionId);
+        res.status(410).json({ error: "Sessione scaduta - tutti i dati sono stati cancellati per la tua privacy" });
+        return;
+      }
+
+      const images = await storage.getSessionImages(sessionId);
+      const image = images.find(img => img.id === imageId);
+      
+      if (!image) {
+        res.status(404).json({ error: "Immagine non trovata" });
+        return;
+      }
+
+      const imagePath = path.join(UPLOADS_PATH, image.filename);
+      
+      // Set headers to prevent caching of sensitive medical images
+      res.set({
+        "Cache-Control": "no-store, no-cache, must-revalidate, private",
+        "Pragma": "no-cache",
+        "Expires": "0",
+      });
+      
+      res.sendFile(imagePath);
+    } catch (error) {
+      console.error("Error serving image:", error);
+      res.status(500).json({ error: "Errore nel recupero dell'immagine" });
     }
   });
 

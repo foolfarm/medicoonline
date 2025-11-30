@@ -1,3 +1,4 @@
+import { useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -8,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ClipboardList, Globe } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ClipboardList, Globe, Upload, X, Image, AlertCircle, Trash2 } from "lucide-react";
 import { AVAILABLE_COUNTRIES } from "@shared/emergency-numbers";
 import type { MedicalData } from "@shared/schema";
 
@@ -24,14 +26,25 @@ const formSchema = z.object({
   medications: z.string().optional(),
   allergies: z.string().optional(),
   symptomDuration: z.string().optional(),
+  symptomDescription: z.string().optional(),
+  suspectedCondition: z.string().optional(),
   countryCode: z.string().default("IT"),
 });
 
+interface UploadedImage {
+  id: string;
+  file: File;
+  preview: string;
+}
+
 interface MedicalDataFormProps {
-  onSubmit: (data: MedicalData, countryCode: string) => void;
+  onSubmit: (data: MedicalData, countryCode: string, images: File[]) => void;
 }
 
 export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
+  const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -42,15 +55,57 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
       medications: "",
       allergies: "",
       symptomDuration: "",
+      symptomDescription: "",
+      suspectedCondition: "",
       countryCode: "IT",
     },
   });
 
   const selectedSex = form.watch("sex");
 
+  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files) return;
+
+    const newImages: UploadedImage[] = [];
+    
+    for (let i = 0; i < files.length && uploadedImages.length + newImages.length < 5; i++) {
+      const file = files[i];
+      if (file.type.startsWith("image/")) {
+        newImages.push({
+          id: crypto.randomUUID(),
+          file,
+          preview: URL.createObjectURL(file),
+        });
+      }
+    }
+
+    setUploadedImages([...uploadedImages, ...newImages]);
+    
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const removeImage = (id: string) => {
+    setUploadedImages(prev => {
+      const imageToRemove = prev.find(img => img.id === id);
+      if (imageToRemove) {
+        URL.revokeObjectURL(imageToRemove.preview);
+      }
+      return prev.filter(img => img.id !== id);
+    });
+  };
+
+  const handleFormSubmit = (data: z.infer<typeof formSchema>) => {
+    const { countryCode, ...medicalData } = data;
+    const imageFiles = uploadedImages.map(img => img.file);
+    onSubmit(medicalData as MedicalData, countryCode, imageFiles);
+  };
+
   return (
     <div className="min-h-screen bg-background py-8 px-4">
-      <div className="max-w-md mx-auto space-y-6">
+      <div className="max-w-2xl mx-auto space-y-6">
         <div className="text-center space-y-2">
           <div className="flex justify-center mb-4">
             <ClipboardList className="h-12 w-12 text-primary" aria-hidden="true" />
@@ -63,72 +118,71 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
           </p>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Informazioni di base</CardTitle>
-            <CardDescription>
-              Questi dati aiutano a fornire informazioni più accurate e sicure.
-            </CardDescription>
-          </CardHeader>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit((data) => {
-              const { countryCode, ...medicalData } = data;
-              onSubmit(medicalData as MedicalData, countryCode);
-            })}>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Informazioni di base</CardTitle>
+                <CardDescription>
+                  Questi dati aiutano a fornire informazioni più accurate e sicure.
+                </CardDescription>
+              </CardHeader>
               <CardContent className="space-y-6">
-                <FormField
-                  control={form.control}
-                  name="age"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Età *</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          placeholder="Es. 35"
-                          className="h-12"
-                          data-testid="input-age"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormDescription>Età minima: 16 anni</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="countryCode"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Paese *</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
+                <div className="grid sm:grid-cols-2 gap-6">
+                  <FormField
+                    control={form.control}
+                    name="age"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Età *</FormLabel>
                         <FormControl>
-                          <SelectTrigger className="h-12" data-testid="select-country">
-                            <SelectValue placeholder="Seleziona paese" />
-                          </SelectTrigger>
+                          <Input
+                            type="number"
+                            placeholder="Es. 35"
+                            className="h-12"
+                            data-testid="input-age"
+                            {...field}
+                          />
                         </FormControl>
-                        <SelectContent>
-                          {AVAILABLE_COUNTRIES.map((country) => (
-                            <SelectItem 
-                              key={country.countryCode} 
-                              value={country.countryCode}
-                              data-testid={`select-country-${country.countryCode}`}
-                            >
-                              <div className="flex items-center gap-2">
-                                <Globe className="h-4 w-4" aria-hidden="true" />
-                                <span>{country.countryName} ({country.emergencyNumber})</span>
-                              </div>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormDescription>Per mostrarti il numero emergenza corretto</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormDescription>Età minima: 16 anni</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="countryCode"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Paese *</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger className="h-12" data-testid="select-country">
+                              <SelectValue placeholder="Seleziona paese" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {AVAILABLE_COUNTRIES.map((country) => (
+                              <SelectItem 
+                                key={country.countryCode} 
+                                value={country.countryCode}
+                                data-testid={`select-country-${country.countryCode}`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <Globe className="h-4 w-4" aria-hidden="true" />
+                                  <span>{country.countryName} ({country.emergencyNumber})</span>
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormDescription>Per mostrarti il numero emergenza corretto</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
 
                 <FormField
                   control={form.control}
@@ -140,19 +194,19 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                         <RadioGroup
                           onValueChange={field.onChange}
                           value={field.value}
-                          className="space-y-3"
+                          className="flex flex-wrap gap-4"
                         >
-                          <div className="flex items-center space-x-3">
+                          <div className="flex items-center space-x-2">
                             <RadioGroupItem value="male" id="male" data-testid="radio-sex-male" />
-                            <label htmlFor="male" className="cursor-pointer flex-1">Maschio</label>
+                            <label htmlFor="male" className="cursor-pointer">Maschio</label>
                           </div>
-                          <div className="flex items-center space-x-3">
+                          <div className="flex items-center space-x-2">
                             <RadioGroupItem value="female" id="female" data-testid="radio-sex-female" />
-                            <label htmlFor="female" className="cursor-pointer flex-1">Femmina</label>
+                            <label htmlFor="female" className="cursor-pointer">Femmina</label>
                           </div>
-                          <div className="flex items-center space-x-3">
+                          <div className="flex items-center space-x-2">
                             <RadioGroupItem value="other" id="other" data-testid="radio-sex-other" />
-                            <label htmlFor="other" className="cursor-pointer flex-1">Altro</label>
+                            <label htmlFor="other" className="cursor-pointer">Altro</label>
                           </div>
                         </RadioGroup>
                       </FormControl>
@@ -172,19 +226,19 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                           <RadioGroup
                             onValueChange={field.onChange}
                             value={field.value}
-                            className="space-y-3"
+                            className="flex flex-wrap gap-4"
                           >
-                            <div className="flex items-center space-x-3">
+                            <div className="flex items-center space-x-2">
                               <RadioGroupItem value="no" id="preg-no" data-testid="radio-pregnancy-no" />
-                              <label htmlFor="preg-no" className="cursor-pointer flex-1">No</label>
+                              <label htmlFor="preg-no" className="cursor-pointer">No</label>
                             </div>
-                            <div className="flex items-center space-x-3">
+                            <div className="flex items-center space-x-2">
                               <RadioGroupItem value="yes" id="preg-yes" data-testid="radio-pregnancy-yes" />
-                              <label htmlFor="preg-yes" className="cursor-pointer flex-1">Sì</label>
+                              <label htmlFor="preg-yes" className="cursor-pointer">Sì</label>
                             </div>
-                            <div className="flex items-center space-x-3">
+                            <div className="flex items-center space-x-2">
                               <RadioGroupItem value="possible" id="preg-possible" data-testid="radio-pregnancy-possible" />
-                              <label htmlFor="preg-possible" className="cursor-pointer flex-1">Possibile</label>
+                              <label htmlFor="preg-possible" className="cursor-pointer">Possibile</label>
                             </div>
                           </RadioGroup>
                         </FormControl>
@@ -193,27 +247,192 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                     )}
                   />
                 )}
+              </CardContent>
+            </Card>
+
+            <Card className="border-primary/20">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <AlertCircle className="h-5 w-5 text-primary" />
+                  Descrizione dei sintomi
+                </CardTitle>
+                <CardDescription>
+                  Descrivi in dettaglio i tuoi sintomi per ricevere un orientamento più preciso.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <FormField
+                  control={form.control}
+                  name="symptomDescription"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Quali sintomi stai riscontrando? *</FormLabel>
+                      <FormControl>
+                        <Textarea
+                          placeholder="Descrivi i tuoi sintomi in modo dettagliato: dove senti il fastidio, come si manifesta, quanto è intenso, cosa lo peggiora o lo migliora..."
+                          className="min-h-[120px] resize-none"
+                          data-testid="input-symptom-description"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Più dettagli fornisci, più accurato sarà l'orientamento
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <FormField
                   control={form.control}
                   name="symptomDuration"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Durata dei sintomi</FormLabel>
+                      <FormLabel>Da quanto tempo hai questi sintomi?</FormLabel>
                       <FormControl>
                         <Input
-                          placeholder="Es. 3 giorni, 2 settimane"
+                          placeholder="Es. 3 giorni, 2 settimane, da stamattina"
                           className="h-12"
                           data-testid="input-symptom-duration"
                           {...field}
                         />
                       </FormControl>
-                      <FormDescription>Da quanto tempo hai questi sintomi?</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
 
+                <FormField
+                  control={form.control}
+                  name="suspectedCondition"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Cosa pensi possa essere? (opzionale)</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Es. Potrebbe essere un'allergia, ho paura sia..."
+                          className="h-12"
+                          data-testid="input-suspected-condition"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Se hai un sospetto, condividilo per avere un orientamento mirato
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="space-y-3">
+                  <FormLabel>Allega immagini (opzionale)</FormLabel>
+                  <div className="border-2 border-dashed rounded-xl p-6 text-center hover:border-primary/50 transition-colors bg-muted/30">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif,image/webp"
+                      multiple
+                      onChange={handleImageUpload}
+                      className="hidden"
+                      id="image-upload"
+                      data-testid="input-image-upload"
+                    />
+                    <label htmlFor="image-upload" className="cursor-pointer">
+                      <div className="flex flex-col items-center gap-3">
+                        <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center">
+                          <Upload className="h-6 w-6 text-primary" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground">
+                            Clicca per caricare immagini
+                          </p>
+                          <p className="text-sm text-muted-foreground mt-1">
+                            JPEG, PNG, GIF, WebP • Max 10MB per immagine • Max 5 immagini
+                          </p>
+                        </div>
+                        {uploadedImages.length < 5 && (
+                          <Button type="button" variant="outline" size="sm" className="mt-2">
+                            <Image className="h-4 w-4 mr-2" />
+                            Seleziona immagini
+                          </Button>
+                        )}
+                      </div>
+                    </label>
+                  </div>
+
+                  {uploadedImages.length > 0 && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">
+                          Immagini caricate ({uploadedImages.length}/5)
+                        </span>
+                        {uploadedImages.length > 0 && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              uploadedImages.forEach(img => URL.revokeObjectURL(img.preview));
+                              setUploadedImages([]);
+                            }}
+                            className="text-destructive hover:text-destructive"
+                            data-testid="button-remove-all-images"
+                          >
+                            <Trash2 className="h-4 w-4 mr-1" />
+                            Rimuovi tutte
+                          </Button>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {uploadedImages.map((image) => (
+                          <div
+                            key={image.id}
+                            className="relative group rounded-lg overflow-hidden border bg-muted"
+                          >
+                            <img
+                              src={image.preview}
+                              alt={image.file.name}
+                              className="w-full h-24 object-cover"
+                            />
+                            <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                              <Button
+                                type="button"
+                                variant="destructive"
+                                size="icon"
+                                onClick={() => removeImage(image.id)}
+                                data-testid={`button-remove-image-${image.id}`}
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </div>
+                            <div className="absolute bottom-0 left-0 right-0 bg-black/60 px-2 py-1">
+                              <p className="text-xs text-white truncate">{image.file.name}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/20">
+                    <AlertCircle className="h-4 w-4 text-warning flex-shrink-0 mt-0.5" />
+                    <p className="text-xs text-muted-foreground">
+                      <strong className="text-warning">Privacy garantita:</strong> Le immagini verranno 
+                      automaticamente eliminate al termine della sessione di 15 minuti insieme a tutti gli altri dati.
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Informazioni mediche aggiuntive</CardTitle>
+                <CardDescription>
+                  Queste informazioni ci aiutano a fornirti orientamenti più sicuri.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
                 <FormField
                   control={form.control}
                   name="chronicConditions"
@@ -224,7 +443,7 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                         <Textarea
                           placeholder="Es. Diabete, ipertensione, asma..."
                           className="resize-none"
-                          rows={3}
+                          rows={2}
                           data-testid="input-chronic-conditions"
                           {...field}
                         />
@@ -245,7 +464,7 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                         <Textarea
                           placeholder="Es. Aspirina 100mg, Eutirox..."
                           className="resize-none"
-                          rows={3}
+                          rows={2}
                           data-testid="input-medications"
                           {...field}
                         />
@@ -266,7 +485,7 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                         <Textarea
                           placeholder="Es. Penicillina, polline, lattice..."
                           className="resize-none"
-                          rows={3}
+                          rows={2}
                           data-testid="input-allergies"
                           {...field}
                         />
@@ -286,9 +505,9 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                   Continua alla chat
                 </Button>
               </CardFooter>
-            </form>
-          </Form>
-        </Card>
+            </Card>
+          </form>
+        </Form>
       </div>
     </div>
   );

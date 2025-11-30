@@ -21,14 +21,50 @@ export default function Home() {
   const [countryCode, setCountryCode] = useState<string>("IT");
   const { toast } = useToast();
 
+  const uploadImages = async (newSessionId: string, images: File[]) => {
+    if (images.length === 0) return;
+    
+    const formData = new FormData();
+    images.forEach(image => {
+      formData.append("images", image);
+    });
+
+    try {
+      const response = await fetch(`/api/chat/session/${newSessionId}/images`, {
+        method: "POST",
+        body: formData,
+      });
+      
+      if (!response.ok) {
+        throw new Error("Errore nel caricamento delle immagini");
+      }
+      
+      const data = await response.json();
+      console.log("Images uploaded:", data);
+    } catch (error) {
+      console.error("Error uploading images:", error);
+      toast({
+        title: "Avviso",
+        description: "Alcune immagini non sono state caricate. Potrai comunque descrivere i sintomi via chat.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const createSessionMutation = useMutation({
-    mutationFn: async ({ medicalData, countryCode }: { medicalData: MedicalData; countryCode: string }) => {
+    mutationFn: async ({ medicalData, countryCode, images }: { medicalData: MedicalData; countryCode: string; images: File[] }) => {
       const response = await apiRequest(
         "POST",
         "/api/chat/session",
         { medicalData, countryCode }
       );
       const data: CreateSessionResponse = await response.json();
+      
+      // Upload images after session is created
+      if (images.length > 0) {
+        await uploadImages(data.sessionId, images);
+      }
+      
       return data;
     },
     onSuccess: (data) => {
@@ -49,9 +85,9 @@ export default function Home() {
     setStep("medical-form");
   };
 
-  const handleMedicalDataSubmit = (data: MedicalData, country: string) => {
+  const handleMedicalDataSubmit = (data: MedicalData, country: string, images: File[]) => {
     setCountryCode(country);
-    createSessionMutation.mutate({ medicalData: data, countryCode: country });
+    createSessionMutation.mutate({ medicalData: data, countryCode: country, images });
   };
 
   const handleSessionExpired = () => {
