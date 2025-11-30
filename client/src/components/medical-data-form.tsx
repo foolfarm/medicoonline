@@ -15,6 +15,7 @@ import { AVAILABLE_COUNTRIES } from "@shared/emergency-numbers";
 import type { MedicalData } from "@shared/schema";
 
 const formSchema = z.object({
+  nickname: z.string().min(2, "Nickname troppo corto").max(30, "Nickname troppo lungo"),
   age: z.coerce.number().min(16, "Età minima 16 anni").max(120, "Età non valida"),
   sex: z.enum(["male", "female", "other"], {
     required_error: "Seleziona un'opzione",
@@ -48,6 +49,7 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      nickname: "",
       age: undefined,
       sex: undefined,
       pregnancy: "no",
@@ -128,6 +130,28 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
+                <FormField
+                  control={form.control}
+                  name="nickname"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Nickname *</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Come vuoi essere chiamato/a? Es. Marco, Giulia..."
+                          className="h-12"
+                          data-testid="input-nickname"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Un nome o pseudonimo per la sessione. Non chiediamo dati identificativi.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <div className="grid sm:grid-cols-2 gap-6">
                   <FormField
                     control={form.control}

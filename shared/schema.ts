@@ -98,6 +98,7 @@ export type InsertSessionImage = z.infer<typeof insertSessionImageSchema>;
 
 // Session and message schemas for anonymous chat sessions
 export const medicalDataSchema = z.object({
+  nickname: z.string().min(2).max(30),
   age: z.number().min(16).max(120),
   sex: z.enum(["male", "female", "other"]),
   pregnancy: z.enum(["no", "yes", "possible"]),
