@@ -109,7 +109,7 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
                     <h3 className="text-xl font-semibold mb-2">Inizia la conversazione</h3>
                     <p className="text-muted-foreground leading-relaxed max-w-md mx-auto">
                       Descrivi i tuoi sintomi o poni una domanda di salute generale. 
-                      Il primario simulato ti fornirà informazioni e orientamento.
+                      L'assistente sanitario AI ti fornirà informazioni e orientamento.
                     </p>
                   </div>
                 </div>
@@ -122,7 +122,7 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
                   <div className="bg-card border border-card-border rounded-2xl p-4 max-w-[85%]">
                     <div className="flex items-center gap-2 text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span className="text-sm">Il primario sta analizzando...</span>
+                      <span className="text-sm">Analisi in corso...</span>
                     </div>
                   </div>
                 </div>

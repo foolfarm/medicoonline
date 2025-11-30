@@ -62,7 +62,7 @@ export default function Home() {
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
           <div>
             <h1 className="text-xl font-semibold text-foreground">Timedico</h1>
-            <p className="text-xs text-muted-foreground">Primario Simulato AI</p>
+            <p className="text-xs text-muted-foreground">Orientamento Sanitario AI</p>
           </div>
           <div className="flex items-center gap-2">
             {sessionId && (

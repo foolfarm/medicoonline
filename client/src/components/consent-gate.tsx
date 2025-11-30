@@ -19,10 +19,10 @@ export function ConsentGate({ onConsent }: ConsentGateProps) {
             Timedico
           </h1>
           <p className="text-xl text-muted-foreground leading-relaxed">
-            Parla con un primario* 24/7
+            Orientamento sanitario 24/7
           </p>
           <p className="text-sm text-muted-foreground">
-            *Simulato da AI. Non è un medico.
+            Assistente AI. Non sostituisce il medico.
           </p>
         </div>
 

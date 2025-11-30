@@ -36,9 +36,9 @@ export function ChatMessage({ message }: ChatMessageProps) {
 
         <div className="border-t bg-muted/20 p-4">
           <p className="text-xs text-muted-foreground leading-relaxed">
-            <span className="font-semibold">Disclaimer:</span> Sono un primario universitario simulato. 
-            Questo consulto è informativo e non ha valore medico. Per valutazioni cliniche rivolgiti a un medico. 
-            In emergenza chiama 112.
+            <span className="font-semibold">Disclaimer:</span> Questo è un assistente sanitario AI. 
+            Il consulto è informativo e non ha valore medico. Per valutazioni cliniche rivolgiti a un medico. 
+            In emergenza chiama il numero di emergenza locale.
           </p>
         </div>
       </Card>
