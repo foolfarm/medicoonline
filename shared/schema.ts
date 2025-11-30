@@ -1,10 +1,46 @@
 import { z } from "zod";
-import { pgTable, text, varchar, timestamp, jsonb, boolean, serial } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { pgTable, text, varchar, timestamp, jsonb, boolean, serial, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 
 // Session duration in minutes
 export const SESSION_DURATION_MINUTES = 15;
+
+// Auth session storage table for Replit Auth (required)
+// Reference: blueprint:javascript_log_in_with_replit
+export const authSessions = pgTable(
+  "auth_sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_auth_session_expire").on(table.expire)],
+);
+
+// User storage table for Replit Auth + Stripe subscription
+// Reference: blueprint:javascript_log_in_with_replit
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  termsAcceptedAt: timestamp("terms_accepted_at"),
+  subscriptionStatus: varchar("subscription_status", { 
+    enum: ["none", "trialing", "active", "past_due", "canceled"] 
+  }).default("none"),
+  stripeCustomerId: varchar("stripe_customer_id"),
+  stripeSubscriptionId: varchar("stripe_subscription_id"),
+  trialEndsAt: timestamp("trial_ends_at"),
+  isAdmin: boolean("is_admin").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
 
 // Drizzle database tables
 export const sessions = pgTable("sessions", {

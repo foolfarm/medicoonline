@@ -1,10 +1,10 @@
 import { randomUUID } from "crypto";
 import * as fs from "fs";
 import * as path from "path";
-import type { MedicalData, ChatSession, ChatMessage, InsertAuditLog, SessionImage } from "@shared/schema";
-import { sessions, messages, auditLogs, sessionImages, SESSION_DURATION_MINUTES } from "@shared/schema";
+import type { MedicalData, ChatSession, ChatMessage, InsertAuditLog, SessionImage, User, UpsertUser } from "@shared/schema";
+import { sessions, messages, auditLogs, sessionImages, users, SESSION_DURATION_MINUTES } from "@shared/schema";
 import { db } from "./db";
-import { eq, lt } from "drizzle-orm";
+import { eq, lt, desc } from "drizzle-orm";
 
 // Directory for storing uploaded images
 const UPLOADS_DIR = path.join(process.cwd(), "uploads", "session-images");
@@ -15,6 +15,19 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 }
 
 export interface IStorage {
+  // User operations (required for Replit Auth)
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(userData: UpsertUser): Promise<User>;
+  updateUserSubscription(userId: string, data: { 
+    subscriptionStatus: string; 
+    stripeCustomerId?: string; 
+    stripeSubscriptionId?: string; 
+    trialEndsAt?: Date;
+  }): Promise<User | undefined>;
+  updateUserTermsAccepted(userId: string): Promise<User | undefined>;
+  getAllUsers(): Promise<User[]>;
+  
+  // Session operations
   createSession(medicalData: MedicalData, countryCode?: string): Promise<ChatSession & { expiresAt: Date }>;
   getSession(sessionId: string): Promise<(ChatSession & { countryCode?: string; expiresAt?: Date }) | undefined>;
   addMessageToSession(sessionId: string, message: ChatMessage): Promise<void>;
@@ -28,6 +41,69 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  // User operations (required for Replit Auth)
+  // Reference: blueprint:javascript_log_in_with_replit
+  
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  async updateUserSubscription(userId: string, data: { 
+    subscriptionStatus: string; 
+    stripeCustomerId?: string; 
+    stripeSubscriptionId?: string; 
+    trialEndsAt?: Date;
+  }): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set({
+        subscriptionStatus: data.subscriptionStatus as any,
+        stripeCustomerId: data.stripeCustomerId,
+        stripeSubscriptionId: data.stripeSubscriptionId,
+        trialEndsAt: data.trialEndsAt,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async updateUserTermsAccepted(userId: string): Promise<User | undefined> {
+    const [user] = await db
+      .update(users)
+      .set({
+        termsAcceptedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db
+      .select()
+      .from(users)
+      .orderBy(desc(users.createdAt));
+  }
+
+  // Session operations
   async createSession(medicalData: MedicalData, countryCode: string = "IT"): Promise<ChatSession & { expiresAt: Date }> {
     const sessionId = randomUUID();
     const now = new Date();

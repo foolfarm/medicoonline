@@ -3,7 +3,9 @@ import { createServer, type Server } from "http";
 import multer from "multer";
 import path from "path";
 import { randomUUID } from "crypto";
+import Stripe from "stripe";
 import { storage, UPLOADS_PATH } from "./storage";
+import { setupAuth, isAuthenticated, hasActiveSubscription, isAdmin } from "./replitAuth";
 import { sendMessageToAssistant } from "./anthropic";
 import { checkPolicy } from "./policy-engine";
 import { preprocessMessage } from "./preprocessor";
@@ -14,6 +16,17 @@ import {
   createSessionRequestSchema,
   type ChatMessage,
 } from "@shared/schema";
+
+// Stripe setup (optional - will be configured via Replit integration)
+let stripe: Stripe | null = null;
+if (process.env.STRIPE_SECRET_KEY) {
+  stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+    apiVersion: "2025-04-30.basil",
+  });
+}
+
+// Subscription price: €5/month with 30 days free trial
+const SUBSCRIPTION_PRICE_ID = process.env.STRIPE_PRICE_ID;
 
 // Configure multer for image uploads
 const imageStorage = multer.diskStorage({
@@ -43,8 +56,236 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Setup authentication (Replit Auth)
+  // Reference: blueprint:javascript_log_in_with_replit
+  await setupAuth(app);
+
+  // ==========================================
+  // AUTH ROUTES
+  // ==========================================
+  
+  // Get current authenticated user
+  app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Accept terms of service
+  app.post("/api/auth/accept-terms", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.updateUserTermsAccepted(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error accepting terms:", error);
+      res.status(500).json({ message: "Failed to accept terms" });
+    }
+  });
+
+  // ==========================================
+  // STRIPE SUBSCRIPTION ROUTES
+  // ==========================================
+
+  // Create checkout session for subscription
+  app.post("/api/subscription/checkout", isAuthenticated, async (req: any, res) => {
+    try {
+      if (!stripe) {
+        res.status(503).json({ error: "Stripe not configured" });
+        return;
+      }
+
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+
+      if (!user) {
+        res.status(404).json({ error: "User not found" });
+        return;
+      }
+
+      // Check if already subscribed
+      if (user.subscriptionStatus === "active" || user.subscriptionStatus === "trialing") {
+        res.status(400).json({ error: "Already subscribed" });
+        return;
+      }
+
+      // Create or get Stripe customer
+      let customerId = user.stripeCustomerId;
+      if (!customerId) {
+        const customer = await stripe.customers.create({
+          email: user.email || undefined,
+          name: [user.firstName, user.lastName].filter(Boolean).join(" ") || undefined,
+          metadata: { userId },
+        });
+        customerId = customer.id;
+        await storage.updateUserSubscription(userId, { 
+          subscriptionStatus: "none",
+          stripeCustomerId: customerId 
+        });
+      }
+
+      // Create checkout session with 30 days free trial
+      const checkoutSession = await stripe.checkout.sessions.create({
+        customer: customerId,
+        mode: "subscription",
+        payment_method_types: ["card"],
+        line_items: [
+          {
+            price: SUBSCRIPTION_PRICE_ID,
+            quantity: 1,
+          },
+        ],
+        subscription_data: {
+          trial_period_days: 30,
+        },
+        success_url: `${req.protocol}://${req.hostname}/subscription/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${req.protocol}://${req.hostname}/subscription/cancel`,
+        metadata: { userId },
+      });
+
+      res.json({ url: checkoutSession.url });
+    } catch (error) {
+      console.error("Error creating checkout session:", error);
+      res.status(500).json({ error: "Failed to create checkout session" });
+    }
+  });
+
+  // Get subscription status
+  app.get("/api/subscription/status", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+
+      if (!user) {
+        res.status(404).json({ error: "User not found" });
+        return;
+      }
+
+      res.json({
+        status: user.subscriptionStatus,
+        trialEndsAt: user.trialEndsAt,
+        hasAccess: user.subscriptionStatus === "active" || user.subscriptionStatus === "trialing",
+      });
+    } catch (error) {
+      console.error("Error getting subscription status:", error);
+      res.status(500).json({ error: "Failed to get subscription status" });
+    }
+  });
+
+  // Stripe webhook handler
+  app.post("/api/webhooks/stripe", async (req, res) => {
+    if (!stripe) {
+      res.status(503).json({ error: "Stripe not configured" });
+      return;
+    }
+
+    const sig = req.headers["stripe-signature"];
+    const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
+
+    let event: Stripe.Event;
+
+    try {
+      // Use raw body for webhook signature verification
+      const rawBody = req.body;
+      event = stripe.webhooks.constructEvent(rawBody, sig as string, endpointSecret!);
+    } catch (err: any) {
+      console.error("Webhook signature verification failed:", err.message);
+      res.status(400).send(`Webhook Error: ${err.message}`);
+      return;
+    }
+
+    // Handle specific events
+    switch (event.type) {
+      case "checkout.session.completed": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        const userId = session.metadata?.userId;
+        
+        if (userId && session.subscription) {
+          const subscription = await stripe.subscriptions.retrieve(session.subscription as string);
+          const trialEnd = subscription.trial_end ? new Date(subscription.trial_end * 1000) : undefined;
+          
+          await storage.updateUserSubscription(userId, {
+            subscriptionStatus: subscription.status === "trialing" ? "trialing" : "active",
+            stripeSubscriptionId: subscription.id,
+            stripeCustomerId: session.customer as string,
+            trialEndsAt: trialEnd,
+          });
+          console.log(`Subscription activated for user ${userId}`);
+        }
+        break;
+      }
+
+      case "customer.subscription.updated": {
+        const subscription = event.data.object as Stripe.Subscription;
+        const customer = await stripe.customers.retrieve(subscription.customer as string);
+        
+        if (customer && !customer.deleted) {
+          const userId = customer.metadata?.userId;
+          if (userId) {
+            let status: string = "none";
+            if (subscription.status === "trialing") status = "trialing";
+            else if (subscription.status === "active") status = "active";
+            else if (subscription.status === "past_due") status = "past_due";
+            else if (subscription.status === "canceled") status = "canceled";
+
+            const trialEnd = subscription.trial_end ? new Date(subscription.trial_end * 1000) : undefined;
+            
+            await storage.updateUserSubscription(userId, {
+              subscriptionStatus: status,
+              trialEndsAt: trialEnd,
+            });
+            console.log(`Subscription updated for user ${userId}: ${status}`);
+          }
+        }
+        break;
+      }
+
+      case "customer.subscription.deleted": {
+        const subscription = event.data.object as Stripe.Subscription;
+        const customer = await stripe.customers.retrieve(subscription.customer as string);
+        
+        if (customer && !customer.deleted) {
+          const userId = customer.metadata?.userId;
+          if (userId) {
+            await storage.updateUserSubscription(userId, {
+              subscriptionStatus: "canceled",
+            });
+            console.log(`Subscription canceled for user ${userId}`);
+          }
+        }
+        break;
+      }
+    }
+
+    res.json({ received: true });
+  });
+
+  // ==========================================
+  // ADMIN ROUTES
+  // ==========================================
+
+  // Get all users (admin only)
+  app.get("/api/admin/users", isAuthenticated, isAdmin, async (req, res) => {
+    try {
+      const users = await storage.getAllUsers();
+      res.json(users);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  // ==========================================
+  // CHAT SESSION ROUTES (protected by subscription)
+  // ==========================================
+
   // Create new chat session
-  app.post("/api/chat/session", async (req, res) => {
+  app.post("/api/chat/session", isAuthenticated, hasActiveSubscription, async (req: any, res) => {
     try {
       const { medicalData, countryCode } = req.body;
       const validatedData = createSessionRequestSchema.parse({ medicalData });
