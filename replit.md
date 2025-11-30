@@ -108,6 +108,11 @@ Il system prompt completo implementa:
 - `SESSION_SECRET` - Secret per session management
 
 ## Recent Changes
+- 2025-11-30: **Stripe Integration** - Sistema pagamenti €5/mese con webhook handlers e product seeding
+- 2025-11-30: **Landing Page** - Hero con pricing, AI features (algoritmi clinici, banche dati mediche, linee guida sanitarie), garanzie privacy
+- 2025-11-30: **Session Timer** - Countdown 15 minuti visibile, warning a 60s, modal scadenza con DELETE automatico server-side
+- 2025-11-30: **Automatic Data Deletion** - Background cleanup job ogni 5 minuti + cleanup all'avvio server
+- 2025-11-30: **Privacy Guarantees** - 100% anonimo (no nome/cognome), cancellazione automatica dati dopo sessione
 - 2025-11-30: **Rebranding** - Rimosso "primario medico", ora "Assistente Sanitario AI" in tutto il sito
 - 2025-11-30: **Redesign Ambulatorio** - Nuovo design professionale con colori teal/cyan, icone mediche (stethoscope, heartpulse), layout clinico pulito
 - 2025-11-30: Aggiornato consent-gate con cards colorate per privacy/AI/emergenza
