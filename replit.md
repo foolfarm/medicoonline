@@ -1,9 +1,9 @@
-# Timedico - Primario Simulato AI
+# Timedico - Orientamento Sanitario AI
 
 ## Overview
-Timedico è un'applicazione web di orientamento sanitario che utilizza Claude Sonnet 4 (Anthropic AI) per simulare un primario universitario. L'applicazione fornisce informazioni sanitarie generali, orientamento medico e triage delle emergenze, con guardrail rigorosi EU-compliant.
+Timedico è un'applicazione web di orientamento sanitario che utilizza Claude Sonnet 4 (Anthropic AI) come assistente sanitario AI. L'applicazione fornisce informazioni sanitarie generali, orientamento medico e triage delle emergenze, con guardrail rigorosi EU-compliant. Design moderno ispirato agli ambulatori medici professionali.
 
-**Claim**: "Parla con un primario* 24/7. *Simulato da AI. Non è un medico."
+**Claim**: "Orientamento Sanitario 24/7. Assistente AI. Non sostituisce il medico."
 
 ## Core Features (MVP)
 1. **Gate di Consenso** - Modal con disclaimer completo, checkbox obbligatorio e trust indicators
@@ -56,12 +56,12 @@ Timedico è un'applicazione web di orientamento sanitario che utilizza Claude So
 - `GET /api/chat/session/:id` - Recupera informazioni sessione (countryCode, createdAt)
 - `POST /api/chat/message` - Invia messaggio, valida policy engine, pre-processa red flags, ricevi risposta AI con triage
 
-## System Prompt (Primario Simulato)
+## System Prompt (Assistente Sanitario AI)
 Il system prompt completo implementa:
-- Persona: Primario Universitario di Medicina Interna e Chirurgia d'Urgenza
+- Persona: Assistente Sanitario AI per orientamento medico
 - Divieti assoluti: no diagnosi, prescrizioni, interpretazioni esami, piani terapeutici
 - Template output a 7 sezioni obbligatorio
-- Triage red flags automatico con escalation immediata
+- Triage red flags automatico con escalation immediata (numero emergenza dinamico per paese)
 - Tono: autorevole, empatico, didattico, chiaro, sintetico
 - Lingua: italiano
 
@@ -79,12 +79,17 @@ Il system prompt completo implementa:
 - Ideazione suicidaria o rischio autolesivo
 
 ## Design System
-**Colors** (Light Mode):
-- Primary: 210 65% 45% (Medical Blue)
-- Destructive: 0 75% 50% (Alert Red)
-- Success: 140 55% 45% (Green)
-- Warning: 35 85% 50% (Amber)
+**Aesthetic**: Professional Medical Clinic / Ambulatory
 
+**Colors** (Light Mode):
+- Primary: 195 85% 42% (Medical Teal/Cyan)
+- Destructive: 0 75% 50% (Alert Red)
+- Success: 160 60% 42% (Medical Green)
+- Warning: 38 92% 50% (Amber)
+- Background: 200 20% 98% (Clinical White-Blue)
+- Cards: Pure White for clean clinical feel
+
+**Icons**: Stethoscope, HeartPulse, MessageCircle for medical branding
 **Typography**: Inter font family
 **Spacing**: Consistent 4, 6, 8, 12 units
 **Accessibility**: WCAG AAA for medical content (7:1 contrast minimum)
@@ -93,8 +98,8 @@ Il system prompt completo implementa:
 - **Valore legale**: Zero valore medico/diagnostico
 - **Minimizzazione dati**: Solo dati essenziali richiesti
 - **Età minima**: 16 anni
-- **Trasparenza**: Banner disclaimer permanente + footer in ogni risposta
-- **Geo**: Supporto multi-country emergency numbers (IT/112, US/911, UK/999, FR/15, DE/112, ES/112, CH/144, AU/000, CA/911, NZ/111)
+- **Trasparenza**: Banner disclaimer permanente + footer in ogni risposta AI
+- **Geo**: Supporto multi-country emergency numbers (IT/112, US/911, GB/999, FR/112, DE/112, ES/112, CH/112, AU/000, CA/911, NZ/111)
 - **Policy Engine**: Blocco automatico richieste diagnosi, prescrizioni, interpretazione esami
 - **Audit Logging**: Persistenza violazioni policy e red flags in database
 
@@ -103,27 +108,31 @@ Il system prompt completo implementa:
 - `SESSION_SECRET` - Secret per session management
 
 ## Recent Changes
+- 2025-11-30: **Rebranding** - Rimosso "primario medico", ora "Assistente Sanitario AI" in tutto il sito
+- 2025-11-30: **Redesign Ambulatorio** - Nuovo design professionale con colori teal/cyan, icone mediche (stethoscope, heartpulse), layout clinico pulito
+- 2025-11-30: Aggiornato consent-gate con cards colorate per privacy/AI/emergenza
+- 2025-11-30: Nuovo header con stethoscope icon e badge sessione
+- 2025-11-30: Chat empty state migliorato con "Come posso aiutarti?" e topic pills
 - 2025-10-14: Migrato da in-memory a PostgreSQL con Drizzle ORM (sessions, messages, audit_logs)
 - 2025-10-14: Implementato Policy Engine per blocco richieste diagnosi/prescrizioni/referti con audit logging
-- 2025-10-14: Implementato Pre-processor con normalizzazione input e 25+ red flag patterns (cardiac, neurological, pregnancy emergencies)
-- 2025-10-14: Aggiunto supporto multi-country emergency numbers (10 paesi) con selector in Medical Form
-- 2025-10-14: Risolti bug persistenza messaggi utente, error handling visibile con toast
-- 2025-10-13: Implementato frontend completo con tutti i componenti MVP
-- 2025-10-13: Implementato backend completo con Claude Sonnet 4 integration
-- 2025-10-13: Sostituito emoji con icona nello stato vuoto (design compliance)
+- 2025-10-14: Implementato Pre-processor con normalizzazione input e 25+ red flag patterns
+- 2025-10-14: Aggiunto supporto multi-country emergency numbers (10 paesi)
 
 ## User Preferences
 - Sessioni anonime (no autenticazione)
 - Claude Sonnet 4 come LLM
-- Design medico professionale EU-compliant
+- Design ambulatorio medico professionale
 - Focus su safety e compliance
+- Terminologia "Assistente Sanitario AI" (no "primario")
 
 ## Completed Tasks
-1. ✅ Database Setup & Audit Schema - PostgreSQL con Drizzle ORM (sessions, messages, audit_logs)
-2. ✅ Policy Engine - Blocco richieste diagnosi/prescrizioni/referti con audit logging
-3. ✅ Pre-processor & Red Flags Tagger - Normalizzazione input, 25+ emergency patterns
-4. ✅ Internazionalizzazione Emergenze - Supporto 10 paesi con selector paese
+1. ✅ Database Setup & Audit Schema - PostgreSQL con Drizzle ORM
+2. ✅ Policy Engine - Blocco richieste diagnosi/prescrizioni/referti
+3. ✅ Pre-processor & Red Flags Tagger - 25+ emergency patterns
+4. ✅ Internazionalizzazione Emergenze - 10 paesi supportati
+5. ✅ Rebranding "Assistente Sanitario AI" - Rimosso "primario medico"
+6. ✅ Redesign Ambulatorio - Design professionale da clinica medica
 
 ## Next Steps (Optional)
-- Task 5: Audit Dashboard per visualizzazione eventi e trend escalation (skipped per tempo/budget)
-- Task 6: Red Team Test Suite per validazione guardrail (skipped per tempo/budget)
+- Audit Dashboard per visualizzazione eventi e trend escalation
+- Red Team Test Suite per validazione guardrail

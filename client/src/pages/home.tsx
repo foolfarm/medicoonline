@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
+import { Stethoscope } from "lucide-react";
 import { ConsentGate } from "@/components/consent-gate";
 import { MedicalDataForm } from "@/components/medical-data-form";
 import { ChatInterface } from "@/components/chat-interface";
@@ -58,16 +59,21 @@ export default function Home() {
     <div className="min-h-screen flex flex-col">
       <DisclaimerBanner />
       
-      <header className="border-b bg-background sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-semibold text-foreground">Timedico</h1>
-            <p className="text-xs text-muted-foreground">Orientamento Sanitario AI</p>
+      <header className="border-b bg-card shadow-sm sticky top-0 z-40">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10">
+              <Stethoscope className="h-5 w-5 text-primary" aria-hidden="true" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold text-foreground">Timedico</h1>
+              <p className="text-xs text-muted-foreground">Orientamento Sanitario AI</p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             {sessionId && (
-              <div className="text-xs text-muted-foreground mr-2 hidden sm:block">
-                ID: {sessionId.slice(0, 8)}
+              <div className="text-xs text-muted-foreground px-2 py-1 bg-muted rounded hidden sm:block">
+                Sessione: {sessionId.slice(0, 8)}
               </div>
             )}
             <ThemeToggle />

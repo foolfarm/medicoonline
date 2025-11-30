@@ -1,35 +1,37 @@
 # Timedico - Design Guidelines
 
-## Design Approach: Medical-Grade Information Architecture
+## Design Approach: Professional Medical Clinic Aesthetic
 
-**Selected Approach**: Healthcare-optimized design system drawing from Material Design principles with medical sector patterns from NHS Digital, Mayo Clinic, and Doctolib.
+**Selected Approach**: Clean, modern ambulatory/clinic design inspired by medical environments - emphasizing trust, cleanliness, and professionalism.
 
-**Rationale**: Medical applications demand clarity, trust, and immediate recognition of critical information. The design prioritizes information hierarchy, safety indicators, and accessibility over visual experimentation.
+**Rationale**: The application should feel like entering a modern medical clinic - clean, organized, trustworthy, and calming. White and teal/cyan colors evoke sterile, professional medical environments.
 
 **Core Principles**:
-- Safety-first visual hierarchy with clear emergency pathways
-- Trust through professional, clinical aesthetics
-- Cognitive load reduction via structured information presentation
+- Clean, minimalist design evoking medical clinic environments
+- Trust through professional, clinical aesthetics with medical iconography (stethoscope, heartbeat)
+- Calming color palette with medical teal/cyan primary color
 - Accessibility as foundational requirement (WCAG AAA for medical content)
+- Clear visual hierarchy with prominent emergency pathways
 
 ---
 
 ## Color Palette
 
 ### Light Mode
-- **Primary Medical Blue**: 210 65% 45% - Professional, trustworthy (headers, primary CTAs)
-- **Alert Red**: 0 75% 50% - Emergency indicators, red flags, 112 buttons
-- **Success Green**: 140 55% 45% - Safe actions, confirmation states
-- **Warning Amber**: 35 85% 50% - Caution indicators, important notices
-- **Neutral Grays**: 220 10% 96% (backgrounds), 220 15% 25% (body text)
-- **Surface White**: 0 0% 100% - Content containers, chat bubbles
+- **Primary Medical Teal**: 195 85% 42% - Clean, clinical, trustworthy (headers, primary CTAs)
+- **Alert Red**: 0 75% 50% - Emergency indicators, red flags, emergency buttons
+- **Success Green**: 160 60% 42% - Medical green for safe actions, privacy indicators
+- **Warning Amber**: 38 92% 50% - Caution indicators, important notices
+- **Background**: 200 20% 98% - Subtle blue-tinted white for clinical feel
+- **Card White**: 0 0% 100% - Pure white for content containers, chat bubbles
+- **Accent Teal**: 165 55% 48% - Secondary accents
 
 ### Dark Mode
-- **Primary Medical Blue**: 210 60% 55% - Softened for night viewing
+- **Primary Medical Teal**: 195 80% 55% - Softened for night viewing
 - **Alert Red**: 0 70% 55% - Visible but not jarring
-- **Surface Dark**: 220 15% 12% - Main background
-- **Elevated Surface**: 220 12% 18% - Cards, chat containers
-- **Text Primary**: 220 10% 95% - High contrast readable text
+- **Surface Dark**: 200 20% 12% - Main background with blue tint
+- **Elevated Surface**: 200 15% 18% - Cards, chat containers
+- **Text Primary**: 200 10% 95% - High contrast readable text
 
 ---
 
@@ -63,13 +65,15 @@
 ## Component Library
 
 ### Navigation & Headers
-- **Top Banner**: Full-width alert-style with medical disclaimer, persistent scroll
-- **Logo Area**: Simple text logo "Timedico" with subtitle "Primario Simulato AI"
-- **Emergency Quick Access**: Fixed bottom-right FAB with 112 icon (mobile), top-right button (desktop)
+- **Top Banner**: Subtle blue-tinted info bar with disclaimer, professional appearance
+- **Logo Area**: Stethoscope icon + "Timedico" text with subtitle "Orientamento Sanitario AI"
+- **Header Style**: White/card background with shadow for clinic-like professional appearance
+- **Emergency Quick Access**: Fixed bottom-right FAB with emergency number (mobile), prominent button (desktop)
 
 ### Gate & Consent
-- **Consent Modal**: Centered overlay with checkbox, clear legal text, prominent "Ho capito" CTA
-- **Information Cards**: Bordered containers with icon + title + description pattern
+- **Welcome Screen**: Full-page with stethoscope icon, gradient background, professional clinic branding
+- **Information Cards**: Colored-border containers with icon + title + description (green for privacy, teal for AI info, red for emergency)
+- **Consent Checkbox**: Clear legal text with prominent "Ho capito, inizia la consultazione" CTA
 
 ### Medical Form Components
 - **Input Fields**: Large touch targets (h-12), clear labels above, helper text below
@@ -162,9 +166,9 @@
 
 **Trust Signals**:
 - "Powered by Claude AI" badge
-- Session ID visible (for anonymous tracking)
-- Timestamp on each message
-- "Non sostituisce il medico" in header
+- Session ID visible in header badge (for anonymous tracking)
+- Professional medical iconography (stethoscope, heartbeat)
+- "Orientamento Sanitario AI" subtitle in header
 
 **Progressive Disclosure**:
 - Start with minimal data collection

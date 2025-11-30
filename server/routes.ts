@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { sendMessageToPrimario } from "./anthropic";
+import { sendMessageToAssistant } from "./anthropic";
 import { checkPolicy } from "./policy-engine";
 import { preprocessMessage } from "./preprocessor";
 import { getEmergencyInfo } from "@shared/emergency-numbers";
@@ -138,8 +138,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const countryCode = session.countryCode || "IT";
       const emergencyInfo = getEmergencyInfo(countryCode);
       
-      // Send message to Primario AI with country-specific emergency number
-      const aiResponse = await sendMessageToPrimario(message, {
+      // Send message to AI assistant with country-specific emergency number
+      const aiResponse = await sendMessageToAssistant(message, {
         medicalData: session.medicalData,
         conversationHistory,
       }, emergencyInfo.emergencyNumber);

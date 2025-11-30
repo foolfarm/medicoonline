@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ShieldCheck, AlertCircle, Phone } from "lucide-react";
+import { ShieldCheck, AlertCircle, Phone, Stethoscope, Clock, HeartPulse } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,55 +12,64 @@ export function ConsentGate({ onConsent }: ConsentGateProps) {
   const [agreed, setAgreed] = useState(false);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-primary/5 to-background flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-b from-primary/10 via-background to-background flex items-center justify-center p-4">
       <div className="w-full max-w-2xl space-y-8">
-        <div className="text-center space-y-4">
+        <div className="text-center space-y-6">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-primary/10 mb-2">
+            <Stethoscope className="h-10 w-10 text-primary" aria-hidden="true" />
+          </div>
           <h1 className="text-4xl font-semibold text-foreground leading-tight" data-testid="text-app-title">
             Timedico
           </h1>
-          <p className="text-xl text-muted-foreground leading-relaxed">
-            Orientamento sanitario 24/7
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Assistente AI. Non sostituisce il medico.
+          <div className="flex items-center justify-center gap-2 text-primary">
+            <Clock className="h-4 w-4" aria-hidden="true" />
+            <p className="text-lg font-medium">
+              Orientamento Sanitario 24/7
+            </p>
+          </div>
+          <p className="text-sm text-muted-foreground max-w-md mx-auto">
+            Assistente AI per informazioni sanitarie generali. Non sostituisce il parere medico professionale.
           </p>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-2xl">Benvenuto</CardTitle>
+        <Card className="shadow-lg border-0">
+          <CardHeader className="text-center pb-2">
+            <CardTitle className="text-2xl flex items-center justify-center gap-2">
+              <HeartPulse className="h-6 w-6 text-primary" aria-hidden="true" />
+              Benvenuto in Ambulatorio
+            </CardTitle>
             <CardDescription className="text-base leading-relaxed">
-              Prima di iniziare, è importante comprendere come funziona Timedico e quali sono i suoi limiti.
+              Prima di iniziare, leggi attentamente come funziona il servizio.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="space-y-4">
-              <div className="flex gap-4">
-                <ShieldCheck className="h-6 w-6 text-success flex-shrink-0 mt-1" aria-hidden="true" />
+            <div className="grid gap-4">
+              <div className="flex gap-4 p-4 rounded-lg bg-success/5 border border-success/20">
+                <ShieldCheck className="h-6 w-6 text-success flex-shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <h3 className="font-semibold mb-1">Nessun dato medico sensibile</h3>
+                  <h3 className="font-semibold mb-1 text-success">Privacy Garantita</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">
-                    Sessioni anonime. Chiediamo solo informazioni essenziali per l'orientamento.
+                    Sessioni anonime. Chiediamo solo informazioni essenziali per l'orientamento sanitario.
                   </p>
                 </div>
               </div>
 
-              <div className="flex gap-4">
-                <AlertCircle className="h-6 w-6 text-primary flex-shrink-0 mt-1" aria-hidden="true" />
+              <div className="flex gap-4 p-4 rounded-lg bg-primary/5 border border-primary/20">
+                <AlertCircle className="h-6 w-6 text-primary flex-shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <h3 className="font-semibold mb-1">Simulato da AI</h3>
+                  <h3 className="font-semibold mb-1 text-primary">Assistente AI</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">
-                    Powered by Claude AI. Fornisce informazioni generali, non diagnosi o prescrizioni.
+                    Powered by Claude AI. Fornisce orientamento generale, non diagnosi o prescrizioni mediche.
                   </p>
                 </div>
               </div>
 
-              <div className="flex gap-4">
-                <Phone className="h-6 w-6 text-destructive flex-shrink-0 mt-1" aria-hidden="true" />
+              <div className="flex gap-4 p-4 rounded-lg bg-destructive/5 border border-destructive/20">
+                <Phone className="h-6 w-6 text-destructive flex-shrink-0 mt-0.5" aria-hidden="true" />
                 <div>
-                  <h3 className="font-semibold mb-1">112 sempre disponibile</h3>
+                  <h3 className="font-semibold mb-1 text-destructive">Emergenze: Numero Locale</h3>
                   <p className="text-sm text-muted-foreground leading-relaxed">
-                    In caso di emergenza, Timedico ti indirizzerà immediatamente al numero unico 112.
+                    In caso di emergenza, verrai indirizzato immediatamente al numero di emergenza del tuo paese.
                   </p>
                 </div>
               </div>

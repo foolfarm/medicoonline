@@ -139,7 +139,7 @@ interface ChatContext {
   }>;
 }
 
-export async function sendMessageToPrimario(
+export async function sendMessageToAssistant(
   userMessage: string,
   context: ChatContext,
   emergencyNumber: string = DEFAULT_EMERGENCY_NUMBER

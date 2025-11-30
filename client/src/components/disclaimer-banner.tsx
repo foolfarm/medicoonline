@@ -1,15 +1,15 @@
-import { AlertTriangle } from "lucide-react";
+import { Info } from "lucide-react";
 
 export function DisclaimerBanner() {
   return (
-    <div className="bg-warning/10 border-b border-warning/20" data-testid="banner-disclaimer">
-      <div className="max-w-6xl mx-auto px-4 py-3">
-        <div className="flex items-center gap-3 text-sm leading-normal">
-          <AlertTriangle className="h-5 w-5 text-warning flex-shrink-0" aria-hidden="true" />
-          <p className="text-foreground">
-            <span className="font-semibold">Timedico</span> fornisce orientamento sanitario tramite AI. 
-            I contenuti sono informativi, non hanno valore medico, non formulano diagnosi né prescrizioni. 
-            <span className="font-semibold ml-1">In emergenza chiama il numero locale.</span>
+    <div className="bg-primary/5 border-b border-primary/10" data-testid="banner-disclaimer">
+      <div className="max-w-6xl mx-auto px-4 py-2">
+        <div className="flex items-center gap-2 text-sm leading-normal">
+          <Info className="h-4 w-4 text-primary flex-shrink-0" aria-hidden="true" />
+          <p className="text-muted-foreground">
+            <span className="font-medium text-foreground">Timedico</span> è un assistente AI per orientamento sanitario. 
+            Informazioni generali, non sostituisce il medico. 
+            <span className="font-medium text-destructive ml-1">Emergenze: numero locale.</span>
           </p>
         </div>
       </div>
