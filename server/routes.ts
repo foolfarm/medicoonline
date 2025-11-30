@@ -20,7 +20,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = createSessionRequestSchema.parse({ medicalData });
       const session = await storage.createSession(validatedData.medicalData, countryCode || "IT");
       
-      res.json({ sessionId: session.id });
+      res.json({ 
+        sessionId: session.id,
+        expiresAt: session.expiresAt.toISOString(),
+      });
     } catch (error) {
       console.error("Error creating session:", error);
       if (error instanceof Error && error.name === "ZodError") {
@@ -42,15 +45,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      // Return session info without full message history
+      // Check if session is expired
+      if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+        await storage.deleteSession(sessionId);
+        res.status(410).json({ error: "Sessione scaduta - dati cancellati" });
+        return;
+      }
+
       res.json({
         id: session.id,
         countryCode: session.countryCode || "IT",
         createdAt: session.createdAt,
+        expiresAt: session.expiresAt?.toISOString(),
       });
     } catch (error) {
       console.error("Error getting session:", error);
       res.status(500).json({ error: "Errore nel recupero della sessione" });
+    }
+  });
+
+  // Close and delete session (privacy: complete data purge)
+  app.delete("/api/chat/session/:sessionId", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const session = await storage.getSession(sessionId);
+      
+      if (!session) {
+        res.status(404).json({ error: "Sessione non trovata" });
+        return;
+      }
+
+      await storage.deleteSession(sessionId);
+      res.json({ 
+        success: true, 
+        message: "Sessione terminata - tutti i dati sono stati cancellati" 
+      });
+    } catch (error) {
+      console.error("Error deleting session:", error);
+      res.status(500).json({ error: "Errore nella cancellazione della sessione" });
     }
   });
 
@@ -64,6 +96,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const session = await storage.getSession(sessionId);
       if (!session) {
         res.status(404).json({ error: "Sessione non trovata" });
+        return;
+      }
+
+      // Check if session is expired
+      if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+        await storage.deleteSession(sessionId);
+        res.status(410).json({ error: "Sessione scaduta - dati cancellati" });
         return;
       }
 

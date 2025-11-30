@@ -1,21 +1,23 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Stethoscope } from "lucide-react";
-import { ConsentGate } from "@/components/consent-gate";
+import { LandingPage } from "@/components/landing-page";
 import { MedicalDataForm } from "@/components/medical-data-form";
 import { ChatInterface } from "@/components/chat-interface";
 import { DisclaimerBanner } from "@/components/disclaimer-banner";
 import { EmergencyButton } from "@/components/emergency-button";
+import { SessionTimer } from "@/components/session-timer";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { MedicalData, CreateSessionResponse } from "@shared/schema";
 
-type Step = "consent" | "medical-form" | "chat";
+type Step = "landing" | "medical-form" | "chat";
 
 export default function Home() {
-  const [step, setStep] = useState<Step>("consent");
+  const [step, setStep] = useState<Step>("landing");
   const [sessionId, setSessionId] = useState<string | null>(null);
+  const [expiresAt, setExpiresAt] = useState<Date | null>(null);
   const [countryCode, setCountryCode] = useState<string>("IT");
   const { toast } = useToast();
 
@@ -31,6 +33,7 @@ export default function Home() {
     },
     onSuccess: (data) => {
       setSessionId(data.sessionId);
+      setExpiresAt(new Date(data.expiresAt));
       setStep("chat");
     },
     onError: (error: Error) => {
@@ -42,7 +45,7 @@ export default function Home() {
     },
   });
 
-  const handleConsent = () => {
+  const handleAcceptTerms = () => {
     setStep("medical-form");
   };
 
@@ -51,8 +54,18 @@ export default function Home() {
     createSessionMutation.mutate({ medicalData: data, countryCode: country });
   };
 
-  if (step === "consent") {
-    return <ConsentGate onConsent={handleConsent} />;
+  const handleSessionExpired = () => {
+    setSessionId(null);
+    setExpiresAt(null);
+    setStep("landing");
+    toast({
+      title: "Sessione terminata",
+      description: "Tutti i tuoi dati sono stati cancellati dal sistema.",
+    });
+  };
+
+  if (step === "landing") {
+    return <LandingPage onAcceptTerms={handleAcceptTerms} />;
   }
 
   return (
@@ -71,6 +84,13 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            {expiresAt && sessionId && (
+              <SessionTimer 
+                sessionId={sessionId}
+                expiresAt={expiresAt} 
+                onSessionExpired={handleSessionExpired} 
+              />
+            )}
             {sessionId && (
               <div className="text-xs text-muted-foreground px-2 py-1 bg-muted rounded hidden sm:block">
                 Sessione: {sessionId.slice(0, 8)}

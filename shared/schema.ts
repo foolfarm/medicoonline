@@ -3,11 +3,15 @@ import { pgTable, text, varchar, timestamp, jsonb, boolean, serial } from "drizz
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 
+// Session duration in minutes
+export const SESSION_DURATION_MINUTES = 15;
+
 // Drizzle database tables
 export const sessions = pgTable("sessions", {
   id: varchar("id").primaryKey(),
   medicalData: jsonb("medical_data").notNull().$type<MedicalData>(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(),
   hasConsent: boolean("has_consent").notNull().default(true),
   countryCode: varchar("country_code", { length: 2 }).notNull().default("IT"),
 });
@@ -126,6 +130,7 @@ export type CreateSessionRequest = z.infer<typeof createSessionRequestSchema>;
 
 export const createSessionResponseSchema = z.object({
   sessionId: z.string(),
+  expiresAt: z.string(),
 });
 
 export type CreateSessionResponse = z.infer<typeof createSessionResponseSchema>;

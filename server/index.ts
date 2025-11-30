@@ -1,6 +1,7 @@
 import express, { type Request, Response, NextFunction } from "express";
 import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { storage } from "./storage";
 
 const app = express();
 app.use(express.json());
@@ -68,4 +69,25 @@ app.use((req, res, next) => {
   }, () => {
     log(`serving on port ${port}`);
   });
+
+  // Privacy: Cleanup expired sessions every 5 minutes
+  // This ensures all data is deleted even if users don't explicitly close sessions
+  const CLEANUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+  setInterval(async () => {
+    try {
+      const deletedCount = await storage.cleanupExpiredSessions();
+      if (deletedCount > 0) {
+        log(`Privacy cleanup: deleted ${deletedCount} expired sessions`);
+      }
+    } catch (error) {
+      console.error("Error during session cleanup:", error);
+    }
+  }, CLEANUP_INTERVAL_MS);
+
+  // Run initial cleanup on startup
+  storage.cleanupExpiredSessions().then((count) => {
+    if (count > 0) {
+      log(`Startup cleanup: deleted ${count} expired sessions`);
+    }
+  }).catch(console.error);
 })();
