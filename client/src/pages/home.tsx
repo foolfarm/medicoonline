@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Stethoscope } from "lucide-react";
+import { Stethoscope, ArrowLeft, Home as HomeIcon } from "lucide-react";
 import { LandingPage } from "@/components/landing-page";
 import { MedicalDataForm } from "@/components/medical-data-form";
 import { ChatInterface } from "@/components/chat-interface";
@@ -8,6 +8,7 @@ import { DisclaimerBanner } from "@/components/disclaimer-banner";
 import { EmergencyButton } from "@/components/emergency-button";
 import { SessionTimer } from "@/components/session-timer";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { MedicalData, CreateSessionResponse } from "@shared/schema";
@@ -111,15 +112,45 @@ export default function Home() {
       <header className="border-b bg-card shadow-sm sticky top-0 z-40">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10">
-              <Stethoscope className="h-5 w-5 text-primary" aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="text-xl font-semibold text-foreground">Timedico</h1>
-              <p className="text-xs text-muted-foreground">Orientamento Sanitario AI</p>
+            {step === "medical-form" && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setStep("landing")}
+                className="mr-1"
+                data-testid="button-back-home"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </Button>
+            )}
+            <div 
+              className="flex items-center gap-3 cursor-pointer hover-elevate rounded-lg px-2 py-1 -mx-2"
+              onClick={() => step === "medical-form" && setStep("landing")}
+              role={step === "medical-form" ? "button" : undefined}
+              data-testid="link-logo-home"
+            >
+              <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10">
+                <Stethoscope className="h-5 w-5 text-primary" aria-hidden="true" />
+              </div>
+              <div>
+                <h1 className="text-xl font-semibold text-foreground">Timedico</h1>
+                <p className="text-xs text-muted-foreground">Orientamento Sanitario AI</p>
+              </div>
             </div>
           </div>
           <div className="flex items-center gap-3">
+            {step === "medical-form" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setStep("landing")}
+                className="hidden sm:flex items-center gap-2"
+                data-testid="button-back-home-text"
+              >
+                <HomeIcon className="h-4 w-4" />
+                Torna a Home
+              </Button>
+            )}
             {expiresAt && sessionId && (
               <SessionTimer 
                 sessionId={sessionId}
