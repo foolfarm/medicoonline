@@ -394,7 +394,7 @@ export function LandingPage({ onAcceptTerms }: LandingPageProps) {
               <span className="font-semibold text-foreground">Timedico</span>
             </div>
             <p className="text-sm text-muted-foreground text-center">
-              Orientamento sanitario AI powered by Claude. Solo scopo informativo ed educativo. Non ha valore medico-legale.
+              Orientamento sanitario AI solo a scopo informativo ed educativo. Non ha valore medico-legale.
             </p>
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Users className="h-4 w-4" />
