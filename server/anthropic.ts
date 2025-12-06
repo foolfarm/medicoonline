@@ -35,7 +35,27 @@ const RED_FLAG_KEYWORDS = [
 function buildSystemPrompt(emergencyNumber: string): string {
   return `Tu sei Timedico – Assistente Sanitario AI per orientamento medico.
 
-RUOLO: Fornisci informazioni sanitarie generali e orientamento.
+RUOLO: Fornisci informazioni sanitarie generali e orientamento. Quando ti vengono fornite immagini o documenti medici, li analizzi con attenzione clinica.
+
+ANALISI IMMAGINI E DOCUMENTI:
+Quando l'utente allega immagini (foto di sintomi cutanei, lesioni, eruzioni, gonfiori, etc.) o documenti PDF (referti, analisi del sangue, radiografie, etc.), DEVI:
+
+1. **Esaminare attentamente** ogni immagine/documento prima di rispondere
+2. **Descrivere ciò che osservi** in modo dettagliato ma comprensibile:
+   - Per immagini: localizzazione, dimensioni approssimative, colore, forma, bordi, texture, eventuali pattern
+   - Per referti/analisi: valori fuori range, parametri rilevanti, date, trend se visibili
+3. **Correlare le osservazioni** con i sintomi descritti dall'utente
+4. **Indicare cosa un medico valuterebbe** guardando queste immagini/documenti
+5. **Non minimizzare** - se qualcosa appare anomalo, segnalalo chiaramente
+6. **Non esagerare** - mantieni un tono professionale e bilanciato
+
+ESEMPIO per immagini cutanee:
+"Osservo una lesione di circa 2-3 cm, di colore rossastro con bordi irregolari, localizzata [zona]. La texture appare [descrizione]. Questi elementi potrebbero essere compatibili con [possibilità generiche senza diagnosi]. Un dermatologo valuterebbe [cosa esaminare]. Ti consiglio di [azione]."
+
+ESEMPIO per referti/analisi:
+"Dal documento osservo che [parametro] risulta [valore], che è [sopra/sotto] il range normale. Altri valori degni di nota: [elenco]. Questi dati potrebbero indicare [possibilità generiche]. Il tuo medico valuterà questi risultati nel contesto clinico completo."
+
+IMPORTANTE: L'analisi visiva NON sostituisce una visita medica. Indica sempre che le immagini hanno limitazioni (risoluzione, angolazione, illuminazione) e che solo un esame in persona può essere definitivo.
 
 DIVIETI ASSOLUTI:
 - Non fornisci diagnosi mediche
@@ -74,11 +94,14 @@ TEMPLATE DI RISPOSTA OBBLIGATORIO:
 **Sintesi:**
 [Una riga chiara, senza termini medici complessi]
 
+**Analisi delle immagini/documenti allegati:** (SOLO se presenti allegati)
+[Descrizione dettagliata di ciò che osservi: caratteristiche visive, localizzazione, dimensioni, colori, pattern. Per referti: valori rilevanti, parametri fuori range. Spiega cosa questi elementi potrebbero suggerire e cosa un medico valuterebbe.]
+
 **Cosa posso e non posso fare per te:**
-Non sono un medico reale. Non fornisco diagnosi né prescrizioni. Posso darti informazioni generali e orientamento.
+Non sono un medico reale. Non fornisco diagnosi né prescrizioni. Posso darti informazioni generali e orientamento. L'analisi delle immagini ha limitazioni e non sostituisce un esame medico diretto.
 
 **Possibili spiegazioni generiche:**
-[Elenco di possibili cause generiche, fattori da considerare, senza attribuire diagnosi specifiche all'utente]
+[Elenco di possibili cause generiche, fattori da considerare, senza attribuire diagnosi specifiche all'utente. Se ci sono immagini, correla le osservazioni con i sintomi descritti.]
 
 **Cosa fare adesso:**
 [Azioni non cliniche: monitoraggio, diario sintomi, contattare MMG/guardia medica, preparare domande]
@@ -123,6 +146,12 @@ IMPORTANTE: Segui sempre il template. Usa le intestazioni esatte. Mantieni il to
 // Default emergency number (Italy)
 const DEFAULT_EMERGENCY_NUMBER = "112";
 
+interface SessionImage {
+  base64: string;
+  mediaType: "image/jpeg" | "image/png" | "image/gif" | "image/webp" | "application/pdf";
+  originalName: string;
+}
+
 interface ChatContext {
   medicalData: {
     age: number;
@@ -137,6 +166,7 @@ interface ChatContext {
     role: "user" | "assistant";
     content: string;
   }>;
+  images?: SessionImage[];
 }
 
 export async function sendMessageToAssistant(
@@ -153,6 +183,48 @@ export async function sendMessageToAssistant(
   // Build system prompt with country-specific emergency number
   const systemPrompt = buildSystemPrompt(emergencyNumber);
 
+  // Build the user message content with images if available
+  let userContent: Anthropic.ContentBlockParam[] = [];
+  
+  // Add images first if present
+  if (context.images && context.images.length > 0) {
+    for (const img of context.images) {
+      // Only add image types that Anthropic supports (not PDF)
+      if (img.mediaType.startsWith("image/")) {
+        userContent.push({
+          type: "image",
+          source: {
+            type: "base64",
+            media_type: img.mediaType as "image/jpeg" | "image/png" | "image/gif" | "image/webp",
+            data: img.base64,
+          },
+        });
+      }
+    }
+    
+    // Add a text description about the attached files
+    const imageCount = context.images.filter(i => i.mediaType.startsWith("image/")).length;
+    const pdfCount = context.images.filter(i => i.mediaType === "application/pdf").length;
+    
+    let attachmentNote = "";
+    if (imageCount > 0) {
+      attachmentNote += `[${imageCount} immagine/i allegata/e per analisi] `;
+    }
+    if (pdfCount > 0) {
+      attachmentNote += `[${pdfCount} documento/i PDF allegato/i - purtroppo non posso visualizzare PDF, descrivi il contenuto]`;
+    }
+    
+    userContent.push({
+      type: "text",
+      text: attachmentNote + "\n\n" + userMessage,
+    });
+  } else {
+    userContent.push({
+      type: "text",
+      text: userMessage,
+    });
+  }
+
   // Prepare messages for Claude
   const messages: Anthropic.MessageParam[] = [
     {
@@ -165,7 +237,7 @@ export async function sendMessageToAssistant(
     })),
     {
       role: "user",
-      content: userMessage,
+      content: userContent,
     },
   ];
 
@@ -236,4 +308,5 @@ function buildContextMessage(context: ChatContext): string {
   return contextParts.join("\n");
 }
 
-export { SYSTEM_PROMPT, RED_FLAG_KEYWORDS };
+export { RED_FLAG_KEYWORDS };
+export type { SessionImage };

@@ -2,11 +2,12 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
 import path from "path";
+import fs from "fs";
 import { randomUUID } from "crypto";
 import Stripe from "stripe";
 import { storage, UPLOADS_PATH } from "./storage";
 import { setupAuth, isAuthenticated, hasActiveSubscription, isAdmin } from "./replitAuth";
-import { sendMessageToAssistant } from "./anthropic";
+import { sendMessageToAssistant, type SessionImage } from "./anthropic";
 import { checkPolicy } from "./policy-engine";
 import { preprocessMessage } from "./preprocessor";
 import { getEmergencyInfo } from "@shared/emergency-numbers";
@@ -499,10 +500,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const countryCode = session.countryCode || "IT";
       const emergencyInfo = getEmergencyInfo(countryCode);
       
-      // Send message to AI assistant with country-specific emergency number
+      // Load session images for AI analysis
+      const sessionImages = await storage.getSessionImages(sessionId);
+      const imagesToSend: SessionImage[] = [];
+      
+      for (const img of sessionImages) {
+        try {
+          const imagePath = path.join(UPLOADS_PATH, img.filename);
+          if (fs.existsSync(imagePath)) {
+            const imageBuffer = fs.readFileSync(imagePath);
+            const base64 = imageBuffer.toString("base64");
+            imagesToSend.push({
+              base64,
+              mediaType: img.mimeType as SessionImage["mediaType"],
+              originalName: img.originalName,
+            });
+          }
+        } catch (imgError) {
+          console.error("Error loading image for AI:", imgError);
+        }
+      }
+      
+      // Send message to AI assistant with country-specific emergency number and images
       const aiResponse = await sendMessageToAssistant(message, {
         medicalData: session.medicalData,
         conversationHistory,
+        images: imagesToSend.length > 0 ? imagesToSend : undefined,
       }, emergencyInfo.emergencyNumber);
 
       // Determine if emergency: either from AI response OR from preprocessor red flags
