@@ -410,6 +410,144 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Generate welcome message with context from medical form and uploaded images
+  app.post("/api/chat/session/:sessionId/welcome", async (req, res) => {
+    try {
+      const { sessionId } = req.params;
+      const session = await storage.getSession(sessionId);
+      
+      if (!session) {
+        res.status(404).json({ error: "Sessione non trovata" });
+        return;
+      }
+
+      // Check if session is expired
+      if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+        await storage.deleteSession(sessionId);
+        res.status(410).json({ error: "Sessione scaduta - dati cancellati" });
+        return;
+      }
+
+      // Check if welcome message was already sent (check for existing messages)
+      if (session.messages && session.messages.length > 0) {
+        res.status(200).json({ 
+          alreadySent: true,
+          message: session.messages[0] 
+        });
+        return;
+      }
+
+      // Get emergency number from session country code
+      const countryCode = session.countryCode || "IT";
+      const emergencyInfo = getEmergencyInfo(countryCode);
+      
+      // Load session images for AI analysis (resize to max 1024px for API limits)
+      const sessionImages = await storage.getSessionImages(sessionId);
+      const imagesToSend: SessionImage[] = [];
+      
+      for (const img of sessionImages) {
+        try {
+          const imagePath = path.join(UPLOADS_PATH, img.filename);
+          if (fs.existsSync(imagePath)) {
+            // Skip PDFs - AI can't process them visually
+            if (img.mimeType === "application/pdf") {
+              continue;
+            }
+            
+            // Resize image to max 1024px on longest side to stay within API limits
+            const resizedBuffer = await sharp(imagePath)
+              .resize(1024, 1024, { 
+                fit: "inside", 
+                withoutEnlargement: true 
+              })
+              .jpeg({ quality: 80 })
+              .toBuffer();
+            
+            const base64 = resizedBuffer.toString("base64");
+            imagesToSend.push({
+              base64,
+              mediaType: "image/jpeg",
+              originalName: img.originalName,
+            });
+          }
+        } catch (imgError) {
+          console.error("Error loading image for AI:", imgError);
+        }
+      }
+
+      // Build welcome prompt based on form data
+      const medicalData = session.medicalData;
+      const nickname = medicalData.nickname || "Utente";
+      const symptomDescription = medicalData.symptomDescription || "";
+      const suspectedCondition = medicalData.suspectedCondition || "";
+      const imageCount = imagesToSend.length;
+      const pdfCount = sessionImages.filter(img => img.mimeType === "application/pdf").length;
+      
+      // Build file summary for prompt
+      let filesSummary = "";
+      if (imageCount > 0 && pdfCount > 0) {
+        filesSummary = `${imageCount} immagine/i e ${pdfCount} documento/i PDF`;
+      } else if (imageCount > 0) {
+        filesSummary = `${imageCount} immagine/i`;
+      } else if (pdfCount > 0) {
+        filesSummary = `${pdfCount} documento/i PDF (non posso visualizzarli direttamente, ma li ho ricevuti)`;
+      } else {
+        filesSummary = "nessun file";
+      }
+      
+      const welcomePrompt = `ISTRUZIONI: Genera un messaggio di benvenuto personalizzato per ${nickname}.
+
+CONTESTO FORNITO DALL'UTENTE NEL FORM:
+- Nickname: ${nickname}
+- Sintomi descritti: ${symptomDescription || "(non specificati nel form)"}
+- Condizione sospettata dall'utente: ${suspectedCondition || "(nessuna)"}
+- File allegati: ${filesSummary}
+
+IL TUO MESSAGGIO DEVE:
+1. Salutare ${nickname} in modo cordiale e professionale
+2. Riconoscere i sintomi che ha descritto nel form (se presenti) - ripetili brevemente per confermare
+3. Se ci sono immagini allegate, descrivile brevemente (cosa vedi nell'immagine: colore, forma, posizione, caratteristiche)
+4. Se ci sono PDF allegati, conferma che li hai ricevuti ma spiega che non puoi visualizzarli
+5. Chiedere se vuole aggiungere altri dettagli prima di procedere con l'orientamento
+6. Essere breve e accogliente (max 5-6 frasi)
+
+NON seguire il template a 7 sezioni per questo messaggio - è solo un saluto iniziale.
+NON dare orientamento medico in questo messaggio - aspetta conferma dall'utente.
+
+Esempio di struttura:
+"Ciao ${nickname}! Ho ricevuto le informazioni che mi hai fornito. Vedo che descrivi [ripeti sintomi brevemente]. [Se immagini: Osservo nell'immagine che hai caricato...] [Se PDF: Ho ricevuto anche il documento PDF.] C'è qualcos'altro che vorresti aggiungere prima che ti fornisca delle informazioni di orientamento?"`;
+
+      // Send welcome message to AI
+      const aiResponse = await sendMessageToAssistant(welcomePrompt, {
+        medicalData: session.medicalData,
+        conversationHistory: [],
+        images: imagesToSend.length > 0 ? imagesToSend : undefined,
+      }, emergencyInfo.emergencyNumber);
+
+      // Create welcome assistant message
+      const welcomeMessage: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: aiResponse.response,
+        timestamp: new Date(),
+        isEmergency: aiResponse.isEmergency,
+      };
+
+      // Save welcome message to session
+      await storage.addMessageToSession(sessionId, welcomeMessage);
+
+      res.json({
+        message: welcomeMessage,
+        isEmergency: aiResponse.isEmergency,
+      });
+    } catch (error) {
+      console.error("Error generating welcome message:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "Errore nella generazione del messaggio di benvenuto" 
+      });
+    }
+  });
+
   // Send message to chat
   app.post("/api/chat/message", async (req, res) => {
     try {

@@ -10,6 +10,12 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { ChatMessage as ChatMessageType, SendMessageResponse } from "@shared/schema";
 
+interface WelcomeResponse {
+  message: ChatMessageType;
+  isEmergency: boolean;
+  alreadySent?: boolean;
+}
+
 interface UploadedFile {
   id: string;
   file: File;
@@ -37,10 +43,39 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
   const [showEmergency, setShowEmergency] = useState(false);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoadingWelcome, setIsLoadingWelcome] = useState(true);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  // Fetch welcome message on mount
+  useEffect(() => {
+    const fetchWelcome = async () => {
+      try {
+        const response = await apiRequest(
+          "POST",
+          `/api/chat/session/${sessionId}/welcome`,
+          {}
+        );
+        const data: WelcomeResponse = await response.json();
+        
+        if (data.message) {
+          setMessages([data.message]);
+          if (data.isEmergency) {
+            setShowEmergency(true);
+          }
+        }
+      } catch (error) {
+        console.error("Error fetching welcome message:", error);
+        // Don't show error toast - just let user start chatting
+      } finally {
+        setIsLoadingWelcome(false);
+      }
+    };
+
+    fetchWelcome();
+  }, [sessionId]);
 
   const processFiles = useCallback((fileList: FileList | File[]) => {
     const files = Array.from(fileList);
@@ -228,7 +263,24 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
         <div className="max-w-3xl mx-auto h-full flex flex-col">
           <ScrollArea className="flex-1 px-4 py-6" ref={scrollAreaRef}>
             <div className="space-y-6">
-              {messages.length === 0 && (
+              {messages.length === 0 && isLoadingWelcome && (
+                <div className="text-center py-16 space-y-6" data-testid="loading-welcome">
+                  <div className="flex justify-center mb-4">
+                    <div className="relative">
+                      <div className="bg-primary/10 rounded-full p-8">
+                        <Loader2 className="h-12 w-12 text-primary animate-spin" aria-hidden="true" />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    <h3 className="text-xl font-semibold text-foreground">Sto preparando la tua consulenza...</h3>
+                    <p className="text-muted-foreground leading-relaxed max-w-md mx-auto">
+                      Analizzo i dati e le immagini che hai caricato.
+                    </p>
+                  </div>
+                </div>
+              )}
+              {messages.length === 0 && !isLoadingWelcome && (
                 <div className="text-center py-16 space-y-6" data-testid="empty-state-chat">
                   <div className="flex justify-center mb-4">
                     <div className="relative">
