@@ -42,15 +42,15 @@ const imageStorage = multer.diskStorage({
 const upload = multer({
   storage: imageStorage,
   limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB max
+    fileSize: 25 * 1024 * 1024, // 25MB max
     files: 5, // Max 5 files per upload
   },
   fileFilter: (req, file, cb) => {
-    const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+    const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"];
     if (allowedTypes.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error("Solo immagini JPEG, PNG, GIF o WebP sono consentite"));
+      cb(new Error("Solo immagini JPEG, PNG, GIF, WebP o PDF sono consentiti"));
     }
   },
 });
