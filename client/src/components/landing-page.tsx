@@ -88,8 +88,8 @@ export function LandingPage({ onAcceptTerms }: LandingPageProps) {
               <div className="flex flex-wrap gap-4">
                 <div className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-success/10 border border-success/20">
                   <Clock className="h-4 w-4 text-success" />
-                  <span className="font-semibold text-success">€5/mese</span>
-                  <span className="text-sm text-muted-foreground">Uso Illimitato</span>
+                  <span className="font-semibold text-success">Promo</span>
+                  <span className="text-sm text-muted-foreground">3 consulti gratuiti</span>
                 </div>
                 <div className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary/10 border border-primary/20">
                   <Shield className="h-4 w-4 text-primary" />
