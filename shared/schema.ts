@@ -84,6 +84,18 @@ export const sessionImages = pgTable("session_images", {
   uploadedAt: timestamp("uploaded_at").notNull().defaultNow(),
 });
 
+// Consult usage tracking - for limiting 3 consults per 30 days
+// This table stores hashed contact info for rate limiting, deleted after 30 days
+export const consultUsage = pgTable("consult_usage", {
+  id: serial("id").primaryKey(),
+  contactHash: varchar("contact_hash", { length: 64 }).notNull(), // SHA256 hash of email+phone
+  consultedAt: timestamp("consulted_at").notNull().defaultNow(),
+  expiresAt: timestamp("expires_at").notNull(), // 30 days from consultedAt
+}, (table) => [
+  index("IDX_consult_usage_hash").on(table.contactHash),
+  index("IDX_consult_usage_expires").on(table.expiresAt),
+]);
+
 // Relations
 export const sessionsRelations = relations(sessions, ({ many }) => ({
   messages: many(messages),
@@ -122,6 +134,7 @@ export const insertSessionSchema = createInsertSchema(sessions).omit({ id: true,
 export const insertMessageSchema = createInsertSchema(messages).omit({ id: true, timestamp: true });
 export const insertAuditLogSchema = createInsertSchema(auditLogs).omit({ id: true, timestamp: true });
 export const insertSessionImageSchema = createInsertSchema(sessionImages).omit({ id: true, uploadedAt: true });
+export const insertConsultUsageSchema = createInsertSchema(consultUsage).omit({ id: true });
 
 export type Session = typeof sessions.$inferSelect;
 export type InsertSession = z.infer<typeof insertSessionSchema>;
@@ -131,10 +144,14 @@ export type AuditLog = typeof auditLogs.$inferSelect;
 export type InsertAuditLog = z.infer<typeof insertAuditLogSchema>;
 export type SessionImage = typeof sessionImages.$inferSelect;
 export type InsertSessionImage = z.infer<typeof insertSessionImageSchema>;
+export type ConsultUsage = typeof consultUsage.$inferSelect;
+export type InsertConsultUsage = z.infer<typeof insertConsultUsageSchema>;
 
 // Session and message schemas for anonymous chat sessions
 export const medicalDataSchema = z.object({
   nickname: z.string().min(2).max(30),
+  email: z.string().email("Email non valida"),
+  phone: z.string().min(8, "Numero di telefono non valido").max(20),
   age: z.number().min(16).max(120),
   sex: z.enum(["male", "female", "other"]),
   pregnancy: z.enum(["no", "yes", "possible"]),
@@ -145,6 +162,10 @@ export const medicalDataSchema = z.object({
   symptomDescription: z.string().optional(),
   suspectedCondition: z.string().optional(),
 });
+
+// Max consults per user in 30 days
+export const MAX_CONSULTS_PER_30_DAYS = 3;
+export const CONSULT_TRACKING_DAYS = 30;
 
 export type MedicalData = z.infer<typeof medicalDataSchema>;
 

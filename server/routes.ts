@@ -284,16 +284,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // CHAT SESSION ROUTES (protected by subscription)
   // ==========================================
 
+  // Check consult limit before starting form
+  app.post("/api/chat/check-limit", async (req, res) => {
+    try {
+      const { email, phone } = req.body;
+      
+      if (!email || !phone) {
+        res.status(400).json({ error: "Email e telefono sono obbligatori" });
+        return;
+      }
+
+      const limitCheck = await storage.checkConsultLimit(email, phone);
+      
+      res.json({
+        allowed: limitCheck.allowed,
+        remainingConsults: limitCheck.remainingConsults,
+        blockedUntil: limitCheck.blockedUntil?.toISOString(),
+        maxConsults: 3,
+      });
+    } catch (error) {
+      console.error("Error checking consult limit:", error);
+      res.status(500).json({ error: "Errore nella verifica del limite consulti" });
+    }
+  });
+
   // Create new chat session
-  app.post("/api/chat/session", isAuthenticated, hasActiveSubscription, async (req: any, res) => {
+  app.post("/api/chat/session", async (req, res) => {
     try {
       const { medicalData, countryCode } = req.body;
       const validatedData = createSessionRequestSchema.parse({ medicalData });
+      
+      // Check consult limit using email and phone from medicalData
+      const { email, phone } = validatedData.medicalData;
+      if (!email || !phone) {
+        res.status(400).json({ error: "Email e telefono sono obbligatori" });
+        return;
+      }
+
+      const limitCheck = await storage.checkConsultLimit(email, phone);
+      
+      if (!limitCheck.allowed) {
+        const blockedUntilStr = limitCheck.blockedUntil 
+          ? limitCheck.blockedUntil.toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })
+          : "30 giorni";
+        
+        res.status(429).json({ 
+          error: `Hai raggiunto il limite di 3 consulti in 30 giorni. Potrai effettuare un nuovo consulto dal ${blockedUntilStr}.`,
+          blockedUntil: limitCheck.blockedUntil?.toISOString(),
+        });
+        return;
+      }
+
+      // Create session
       const session = await storage.createSession(validatedData.medicalData, countryCode || "IT");
+      
+      // Record this consult for rate limiting
+      await storage.recordConsult(email, phone);
       
       res.json({ 
         sessionId: session.id,
         expiresAt: session.expiresAt.toISOString(),
+        remainingConsults: limitCheck.remainingConsults - 1,
       });
     } catch (error) {
       console.error("Error creating session:", error);

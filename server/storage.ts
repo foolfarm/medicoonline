@@ -1,10 +1,10 @@
-import { randomUUID } from "crypto";
+import { randomUUID, createHash } from "crypto";
 import * as fs from "fs";
 import * as path from "path";
 import type { MedicalData, ChatSession, ChatMessage, InsertAuditLog, SessionImage, User, UpsertUser } from "@shared/schema";
-import { sessions, messages, auditLogs, sessionImages, users, SESSION_DURATION_MINUTES } from "@shared/schema";
+import { sessions, messages, auditLogs, sessionImages, users, consultUsage, SESSION_DURATION_MINUTES, MAX_CONSULTS_PER_30_DAYS, CONSULT_TRACKING_DAYS } from "@shared/schema";
 import { db } from "./db";
-import { eq, lt, desc } from "drizzle-orm";
+import { eq, lt, desc, and, gte } from "drizzle-orm";
 
 // Directory for storing uploaded images
 const UPLOADS_DIR = path.join(process.cwd(), "uploads", "session-images");
@@ -26,6 +26,11 @@ export interface IStorage {
   }): Promise<User | undefined>;
   updateUserTermsAccepted(userId: string): Promise<User | undefined>;
   getAllUsers(): Promise<User[]>;
+  
+  // Consult usage tracking (rate limiting)
+  checkConsultLimit(email: string, phone: string): Promise<{ allowed: boolean; remainingConsults: number; blockedUntil?: Date }>;
+  recordConsult(email: string, phone: string): Promise<void>;
+  cleanupExpiredConsultRecords(): Promise<number>;
   
   // Session operations
   createSession(medicalData: MedicalData, countryCode?: string): Promise<ChatSession & { expiresAt: Date }>;
@@ -101,6 +106,79 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(users)
       .orderBy(desc(users.createdAt));
+  }
+
+  // Consult usage tracking (rate limiting)
+  // Uses SHA256 hash of email+phone for privacy - no raw contact data stored
+  
+  private hashContactInfo(email: string, phone: string): string {
+    const normalizedEmail = email.toLowerCase().trim();
+    const normalizedPhone = phone.replace(/\s+/g, "").trim();
+    return createHash("sha256").update(`${normalizedEmail}:${normalizedPhone}`).digest("hex");
+  }
+
+  async checkConsultLimit(email: string, phone: string): Promise<{ allowed: boolean; remainingConsults: number; blockedUntil?: Date }> {
+    const contactHash = this.hashContactInfo(email, phone);
+    const now = new Date();
+    
+    // Count active (non-expired) consults for this user
+    const activeConsults = await db
+      .select()
+      .from(consultUsage)
+      .where(
+        and(
+          eq(consultUsage.contactHash, contactHash),
+          gte(consultUsage.expiresAt, now)
+        )
+      )
+      .orderBy(consultUsage.expiresAt);
+
+    const consultCount = activeConsults.length;
+    const remainingConsults = Math.max(0, MAX_CONSULTS_PER_30_DAYS - consultCount);
+    
+    if (consultCount >= MAX_CONSULTS_PER_30_DAYS) {
+      // Find earliest expiry to tell user when they can consult again
+      const earliestExpiry = activeConsults[0]?.expiresAt;
+      return {
+        allowed: false,
+        remainingConsults: 0,
+        blockedUntil: earliestExpiry,
+      };
+    }
+
+    return {
+      allowed: true,
+      remainingConsults,
+    };
+  }
+
+  async recordConsult(email: string, phone: string): Promise<void> {
+    const contactHash = this.hashContactInfo(email, phone);
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + CONSULT_TRACKING_DAYS * 24 * 60 * 60 * 1000);
+
+    await db.insert(consultUsage).values({
+      contactHash,
+      consultedAt: now,
+      expiresAt,
+    });
+
+    console.log(`[RATE LIMIT] Recorded consult for hash ${contactHash.slice(0, 8)}..., expires ${expiresAt.toISOString()}`);
+  }
+
+  async cleanupExpiredConsultRecords(): Promise<number> {
+    const now = new Date();
+    
+    const deleted = await db
+      .delete(consultUsage)
+      .where(lt(consultUsage.expiresAt, now))
+      .returning();
+
+    if (deleted.length > 0) {
+      console.log(`[PRIVACY] Cleaned up ${deleted.length} expired consult tracking records`);
+    }
+
+    return deleted.length;
   }
 
   // Session operations

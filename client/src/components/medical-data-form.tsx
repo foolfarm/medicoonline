@@ -16,6 +16,8 @@ import type { MedicalData } from "@shared/schema";
 
 const formSchema = z.object({
   nickname: z.string().min(2, "Nickname troppo corto").max(30, "Nickname troppo lungo"),
+  email: z.string().email("Inserisci un'email valida"),
+  phone: z.string().min(8, "Numero di telefono non valido").max(20, "Numero troppo lungo"),
   age: z.coerce.number().min(16, "Età minima 16 anni").max(120, "Età non valida"),
   sex: z.enum(["male", "female", "other"], {
     required_error: "Seleziona un'opzione",
@@ -50,6 +52,8 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
     resolver: zodResolver(formSchema),
     defaultValues: {
       nickname: "",
+      email: "",
+      phone: "",
       age: undefined,
       sex: undefined,
       pregnancy: "no",
@@ -145,12 +149,68 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                         />
                       </FormControl>
                       <FormDescription>
-                        Un nome o pseudonimo per la sessione. Non chiediamo dati identificativi.
+                        Un nome o pseudonimo per la sessione.
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+
+                <div className="grid sm:grid-cols-2 gap-6">
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Email *</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="email"
+                            placeholder="esempio@email.com"
+                            className="h-12"
+                            data-testid="input-email"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          Per verificare il limite consulti
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="phone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Telefono *</FormLabel>
+                        <FormControl>
+                          <Input
+                            type="tel"
+                            placeholder="+39 333 1234567"
+                            className="h-12"
+                            data-testid="input-phone"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormDescription>
+                          Per verificare il limite consulti
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-muted/50 border">
+                  <AlertCircle className="h-4 w-4 text-muted-foreground flex-shrink-0 mt-0.5" />
+                  <p className="text-xs text-muted-foreground">
+                    <strong>Limite consulti:</strong> Puoi effettuare massimo 3 consulti in 30 giorni con lo stesso email/telefono. 
+                    I dati di contatto sono usati solo per questo limite e vengono cancellati dopo 30 giorni.
+                  </p>
+                </div>
 
                 <div className="grid sm:grid-cols-2 gap-6">
                   <FormField
