@@ -36,6 +36,7 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
   const [input, setInput] = useState("");
   const [showEmergency, setShowEmergency] = useState(false);
   const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -161,29 +162,44 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if ((!input.trim() && uploadedFiles.length === 0) || sendMessageMutation.isPending) return;
+    
+    // Prevent double submission
+    if (isSubmitting || sendMessageMutation.isPending) return;
+    if (!input.trim() && uploadedFiles.length === 0) return;
+    
+    setIsSubmitting(true);
 
-    // Upload files first if any
-    if (uploadedFiles.length > 0) {
-      await uploadFilesToSession(uploadedFiles.map(f => f.file));
-      // Clean up previews
-      uploadedFiles.forEach(f => {
-        if (f.preview) URL.revokeObjectURL(f.preview);
-      });
+    try {
+      // Capture current files before clearing state
+      const filesToUpload = [...uploadedFiles];
+      const currentInput = input.trim();
+      
+      // Clear input immediately to prevent double submit
+      setInput("");
       setUploadedFiles([]);
+      
+      // Upload files first if any
+      if (filesToUpload.length > 0) {
+        await uploadFilesToSession(filesToUpload.map(f => f.file));
+        // Clean up previews
+        filesToUpload.forEach(f => {
+          if (f.preview) URL.revokeObjectURL(f.preview);
+        });
+      }
+
+      const messageContent = currentInput || "Ho allegato dei file per la valutazione.";
+      const userMessage: ChatMessageType = {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: messageContent + (filesToUpload.length > 0 ? ` [${filesToUpload.length} file allegati]` : ""),
+        timestamp: new Date(),
+      };
+
+      setMessages((prev) => [...prev, userMessage]);
+      sendMessageMutation.mutate(messageContent);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const messageContent = input.trim() || "Ho allegato dei file per la valutazione.";
-    const userMessage: ChatMessageType = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: messageContent + (uploadedFiles.length > 0 ? ` [${uploadedFiles.length} file allegati]` : ""),
-      timestamp: new Date(),
-    };
-
-    setMessages((prev) => [...prev, userMessage]);
-    sendMessageMutation.mutate(messageContent);
-    setInput("");
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -303,7 +319,7 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
                   variant="outline"
                   size="icon"
                   onClick={() => fileInputRef.current?.click()}
-                  disabled={sendMessageMutation.isPending || uploadedFiles.length >= 5}
+                  disabled={isSubmitting || sendMessageMutation.isPending || uploadedFiles.length >= 5}
                   className="h-[60px] w-[60px] flex-shrink-0"
                   data-testid="button-attach-file"
                 >
@@ -319,12 +335,12 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
                   className="resize-none min-h-[60px] max-h-[200px]"
                   rows={2}
                   data-testid="input-chat-message"
-                  disabled={sendMessageMutation.isPending}
+                  disabled={isSubmitting || sendMessageMutation.isPending}
                 />
                 <Button
                   type="submit"
                   size="icon"
-                  disabled={(!input.trim() && uploadedFiles.length === 0) || sendMessageMutation.isPending}
+                  disabled={(!input.trim() && uploadedFiles.length === 0) || isSubmitting || sendMessageMutation.isPending}
                   className="h-[60px] w-[60px] flex-shrink-0"
                   data-testid="button-send-message"
                 >
