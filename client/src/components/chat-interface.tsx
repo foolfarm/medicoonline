@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Send, Loader2, MessageCircle, Stethoscope } from "lucide-react";
+import { Send, Loader2, MessageCircle, Stethoscope, Paperclip, X, FileText, Image as ImageIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -10,6 +10,23 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { ChatMessage as ChatMessageType, SendMessageResponse } from "@shared/schema";
 
+interface UploadedFile {
+  id: string;
+  file: File;
+  preview: string;
+  type: "image" | "pdf";
+}
+
+const ACCEPTED_FILE_TYPES = [
+  "image/jpeg",
+  "image/png", 
+  "image/gif",
+  "image/webp",
+  "application/pdf"
+];
+
+const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
+
 interface ChatInterfaceProps {
   sessionId: string;
 }
@@ -18,9 +35,95 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
   const [messages, setMessages] = useState<ChatMessageType[]>([]);
   const [input, setInput] = useState("");
   const [showEmergency, setShowEmergency] = useState(false);
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+
+  const processFiles = useCallback((fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    const newFiles: UploadedFile[] = [];
+    
+    for (const file of files) {
+      if (uploadedFiles.length + newFiles.length >= 5) break;
+      
+      if (!ACCEPTED_FILE_TYPES.includes(file.type)) {
+        toast({
+          title: "Tipo file non supportato",
+          description: "Sono accettati solo immagini e PDF",
+          variant: "destructive",
+        });
+        continue;
+      }
+      if (file.size > MAX_FILE_SIZE) {
+        toast({
+          title: "File troppo grande",
+          description: "Dimensione massima 25MB",
+          variant: "destructive",
+        });
+        continue;
+      }
+      
+      const isImage = file.type.startsWith("image/");
+      newFiles.push({
+        id: crypto.randomUUID(),
+        file,
+        preview: isImage ? URL.createObjectURL(file) : "",
+        type: isImage ? "image" : "pdf",
+      });
+    }
+
+    if (newFiles.length > 0) {
+      setUploadedFiles(prev => [...prev, ...newFiles]);
+    }
+  }, [uploadedFiles.length, toast]);
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files) return;
+    processFiles(files);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const removeFile = (id: string) => {
+    setUploadedFiles(prev => {
+      const fileToRemove = prev.find(f => f.id === id);
+      if (fileToRemove && fileToRemove.preview) {
+        URL.revokeObjectURL(fileToRemove.preview);
+      }
+      return prev.filter(f => f.id !== id);
+    });
+  };
+
+  const uploadFilesToSession = async (files: File[]) => {
+    if (files.length === 0) return;
+    
+    const formData = new FormData();
+    files.forEach(file => {
+      formData.append("images", file);
+    });
+
+    try {
+      const response = await fetch(`/api/chat/session/${sessionId}/images`, {
+        method: "POST",
+        body: formData,
+      });
+      
+      if (!response.ok) {
+        throw new Error("Errore nel caricamento dei file");
+      }
+    } catch (error) {
+      console.error("Error uploading files:", error);
+      toast({
+        title: "Avviso",
+        description: "Alcuni file non sono stati caricati.",
+        variant: "destructive",
+      });
+    }
+  };
 
   // Fetch session info for country code
   const { data: sessionInfo } = useQuery({
@@ -56,19 +159,30 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
     },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || sendMessageMutation.isPending) return;
+    if ((!input.trim() && uploadedFiles.length === 0) || sendMessageMutation.isPending) return;
 
+    // Upload files first if any
+    if (uploadedFiles.length > 0) {
+      await uploadFilesToSession(uploadedFiles.map(f => f.file));
+      // Clean up previews
+      uploadedFiles.forEach(f => {
+        if (f.preview) URL.revokeObjectURL(f.preview);
+      });
+      setUploadedFiles([]);
+    }
+
+    const messageContent = input.trim() || "Ho allegato dei file per la valutazione.";
     const userMessage: ChatMessageType = {
       id: crypto.randomUUID(),
       role: "user",
-      content: input.trim(),
+      content: messageContent + (uploadedFiles.length > 0 ? ` [${uploadedFiles.length} file allegati]` : ""),
       timestamp: new Date(),
     };
 
     setMessages((prev) => [...prev, userMessage]);
-    sendMessageMutation.mutate(input.trim());
+    sendMessageMutation.mutate(messageContent);
     setInput("");
   };
 
@@ -144,7 +258,58 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
 
           <div className="border-t bg-background p-4">
             <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
+              {uploadedFiles.length > 0 && (
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {uploadedFiles.map((file) => (
+                    <div
+                      key={file.id}
+                      className="relative group flex items-center gap-2 px-3 py-2 bg-muted rounded-lg border"
+                    >
+                      {file.type === "image" ? (
+                        <img
+                          src={file.preview}
+                          alt={file.file.name}
+                          className="w-8 h-8 object-cover rounded"
+                        />
+                      ) : (
+                        <FileText className="w-8 h-8 text-destructive" />
+                      )}
+                      <span className="text-sm max-w-[120px] truncate">{file.file.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeFile(file.id)}
+                        className="ml-1 p-1 rounded-full hover:bg-destructive/20 transition-colors"
+                        data-testid={`button-remove-chat-file-${file.id}`}
+                      >
+                        <X className="h-3 w-3 text-destructive" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="flex gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+                  multiple
+                  onChange={handleFileSelect}
+                  className="hidden"
+                  id="chat-file-upload"
+                  data-testid="input-chat-file-upload"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={sendMessageMutation.isPending || uploadedFiles.length >= 5}
+                  className="h-[60px] w-[60px] flex-shrink-0"
+                  data-testid="button-attach-file"
+                >
+                  <Paperclip className="h-5 w-5" aria-hidden="true" />
+                  <span className="sr-only">Allega file</span>
+                </Button>
                 <Textarea
                   ref={textareaRef}
                   value={input}
@@ -159,7 +324,7 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
                 <Button
                   type="submit"
                   size="icon"
-                  disabled={!input.trim() || sendMessageMutation.isPending}
+                  disabled={(!input.trim() && uploadedFiles.length === 0) || sendMessageMutation.isPending}
                   className="h-[60px] w-[60px] flex-shrink-0"
                   data-testid="button-send-message"
                 >
@@ -168,7 +333,7 @@ export function ChatInterface({ sessionId }: ChatInterfaceProps) {
                 </Button>
               </div>
               <p className="text-xs text-muted-foreground mt-2 text-center">
-                Premi Invio per inviare, Shift+Invio per andare a capo
+                Premi Invio per inviare, Shift+Invio per andare a capo • Puoi allegare immagini o PDF
               </p>
             </form>
           </div>
