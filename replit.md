@@ -113,6 +113,7 @@ Il system prompt completo implementa:
 **NOTA**: L'utente ha rifiutato l'integrazione Stripe automatica. Le credenziali devono essere aggiunte manualmente come secrets se si vuole abilitare il sistema di abbonamento.
 
 ## Recent Changes
+- 2025-12-06: **Double-Pass Privacy Deletion** - Routine cancellazione dati a doppia verifica: cancella messaggi, immagini, audit logs, sessione 2 volte + verifica finale che 0 record rimangano
 - 2025-11-30: **Image Upload System** - Upload immagini sintomi (max 5, 10MB ciascuna) con preview, drag-drop, rimozione
 - 2025-11-30: **Symptom Description Form** - Nuova sezione "Descrizione dei sintomi" con textarea dettagliata, durata sintomi, condizione sospetta
 - 2025-11-30: **Privacy-Compliant Image Deletion** - Immagini eliminate automaticamente alla scadenza sessione (15 min), headers no-cache, 410 Gone per accessi post-scadenza

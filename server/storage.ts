@@ -193,14 +193,53 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteSession(sessionId: string): Promise<void> {
-    // First, delete images from filesystem AND database
-    await this.deleteSessionImages(sessionId);
+    // PRIVACY: Complete data purge with DOUBLE VERIFICATION
+    // Execute deletion routine TWICE to ensure no data remains
     
-    // Then delete messages and session from database
-    await db.delete(messages).where(eq(messages.sessionId, sessionId));
-    await db.delete(sessions).where(eq(sessions.id, sessionId));
+    for (let pass = 1; pass <= 2; pass++) {
+      console.log(`[PRIVACY] Session ${sessionId} - Deletion pass ${pass}/2`);
+      
+      // 1. Delete images from filesystem AND database
+      await this.deleteSessionImages(sessionId);
+      
+      // 2. Delete all messages (user input + AI responses)
+      const deletedMessages = await db.delete(messages).where(eq(messages.sessionId, sessionId)).returning();
+      if (pass === 1 && deletedMessages.length > 0) {
+        console.log(`[PRIVACY] Deleted ${deletedMessages.length} messages`);
+      }
+      
+      // 3. Delete all audit logs for this session
+      const deletedAuditLogs = await db.delete(auditLogs).where(eq(auditLogs.sessionId, sessionId)).returning();
+      if (pass === 1 && deletedAuditLogs.length > 0) {
+        console.log(`[PRIVACY] Deleted ${deletedAuditLogs.length} audit logs`);
+      }
+      
+      // 4. Delete session record (contains medical data)
+      const deletedSessions = await db.delete(sessions).where(eq(sessions.id, sessionId)).returning();
+      if (pass === 1 && deletedSessions.length > 0) {
+        console.log(`[PRIVACY] Deleted session record with medical data`);
+      }
+    }
     
-    console.log(`Session ${sessionId} deleted - all data and images purged`);
+    // FINAL VERIFICATION: Ensure nothing remains
+    const remainingMessages = await db.select().from(messages).where(eq(messages.sessionId, sessionId));
+    const remainingAuditLogs = await db.select().from(auditLogs).where(eq(auditLogs.sessionId, sessionId));
+    const remainingSession = await db.select().from(sessions).where(eq(sessions.id, sessionId));
+    const remainingImages = await db.select().from(sessionImages).where(eq(sessionImages.sessionId, sessionId));
+    
+    const totalRemaining = remainingMessages.length + remainingAuditLogs.length + remainingSession.length + remainingImages.length;
+    
+    if (totalRemaining === 0) {
+      console.log(`[PRIVACY] Session ${sessionId} COMPLETELY PURGED - 0 records remain`);
+    } else {
+      console.error(`[PRIVACY WARNING] Session ${sessionId} - ${totalRemaining} records still exist after double deletion!`);
+      // Attempt emergency cleanup
+      await db.delete(messages).where(eq(messages.sessionId, sessionId));
+      await db.delete(auditLogs).where(eq(auditLogs.sessionId, sessionId));
+      await db.delete(sessionImages).where(eq(sessionImages.sessionId, sessionId));
+      await db.delete(sessions).where(eq(sessions.id, sessionId));
+      console.log(`[PRIVACY] Emergency cleanup completed for session ${sessionId}`);
+    }
   }
 
   async cleanupExpiredSessions(): Promise<number> {
