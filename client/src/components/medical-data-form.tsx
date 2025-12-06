@@ -49,7 +49,7 @@ const ACCEPTED_FILE_TYPES = [
   "application/pdf"
 ];
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB
 
 interface MedicalDataFormProps {
   onSubmit: (data: MedicalData, countryCode: string, images: File[]) => void;
@@ -504,7 +504,7 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                             {isDragging ? "Rilascia i file qui" : "Trascina o clicca per caricare"}
                           </p>
                           <p className="text-sm text-muted-foreground mt-1">
-                            Immagini (JPEG, PNG, GIF, WebP) o PDF • Max 10MB • Max 5 file
+                            Immagini (JPEG, PNG, GIF, WebP) o PDF • Max 25MB • Max 5 file
                           </p>
                         </div>
                         {uploadedFiles.length < 5 && !isDragging && (
