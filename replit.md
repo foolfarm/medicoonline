@@ -114,6 +114,9 @@ Il system prompt completo implementa:
 **NOTA**: L'utente ha rifiutato l'integrazione Stripe automatica. Le credenziali devono essere aggiunte manualmente come secrets se si vuole abilitare il sistema di abbonamento.
 
 ## Recent Changes
+- 2025-12-06: **AI Model Fix** - Cambiato modello da gpt-5 (inesistente) a gpt-4o per funzionamento corretto
+- 2025-12-06: **Welcome Message Personalization** - AI ora saluta per nickname, ripete sintomi, descrive immagini, chiede dettagli aggiuntivi
+- 2025-12-06: **PDF Acknowledgment** - I documenti PDF vengono menzionati nel messaggio di benvenuto (anche se non analizzabili)
 - 2025-12-06: **Consult Rate Limiting** - Limite 3 consulti per utente in 30 giorni, verifica tramite hash SHA256 di email+telefono, cancellazione automatica record dopo 30 giorni
 - 2025-12-06: **Email & Phone Collection** - Aggiunto campi email e telefono nel form medico per rate limiting (non per identificazione)
 - 2025-12-06: **Double-Pass Privacy Deletion** - Routine cancellazione dati a doppia verifica: cancella messaggi, immagini, audit logs, sessione 2 volte + verifica finale che 0 record rimangano
