@@ -1,7 +1,7 @@
 # Timedico - Orientamento Sanitario AI
 
 ## Overview
-Timedico è un'applicazione web di orientamento sanitario che utilizza Claude Sonnet 4 (Anthropic AI) come assistente sanitario AI. L'applicazione fornisce informazioni sanitarie generali, orientamento medico e triage delle emergenze, con guardrail rigorosi EU-compliant. Design moderno ispirato agli ambulatori medici professionali.
+Timedico è un'applicazione web di orientamento sanitario che utilizza OpenAI GPT-5 con Vision come assistente sanitario AI. L'applicazione fornisce informazioni sanitarie generali, orientamento medico, analisi visiva di immagini mediche e triage delle emergenze, con guardrail rigorosi EU-compliant. Design moderno ispirato agli ambulatori medici professionali.
 
 **Claim**: "Orientamento Sanitario 24/7. Assistente AI. Non sostituisce il medico."
 
@@ -16,7 +16,8 @@ Timedico è un'applicazione web di orientamento sanitario che utilizza Claude So
 ## Tech Stack
 - **Frontend**: React, TypeScript, Tailwind CSS, Shadcn UI, Wouter (routing), TanStack Query
 - **Backend**: Express.js, Node.js, TypeScript
-- **AI**: Anthropic Claude Sonnet 4 (claude-sonnet-4-20250514)
+- **AI**: OpenAI GPT-5 con Vision (gpt-5) per analisi testo e immagini
+- **Image Processing**: Sharp per ridimensionamento immagini (max 1024px per API limits)
 - **Database**: PostgreSQL (Neon) con Drizzle ORM per persistence sessioni, messaggi e audit logs
 - **Styling**: Design system medico con colori Medical Blue, Alert Red, Success Green, Warning Amber
 

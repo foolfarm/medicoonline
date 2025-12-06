@@ -8,7 +8,7 @@ import Stripe from "stripe";
 import sharp from "sharp";
 import { storage, UPLOADS_PATH } from "./storage";
 import { setupAuth, isAuthenticated, hasActiveSubscription, isAdmin } from "./replitAuth";
-import { sendMessageToAssistant, type SessionImage } from "./anthropic";
+import { sendMessageToAssistant, type SessionImage } from "./openai";
 import { checkPolicy } from "./policy-engine";
 import { preprocessMessage } from "./preprocessor";
 import { getEmergencyInfo } from "@shared/emergency-numbers";
