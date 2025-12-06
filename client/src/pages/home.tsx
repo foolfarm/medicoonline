@@ -72,6 +72,7 @@ export default function Home() {
       setSessionId(data.sessionId);
       setExpiresAt(new Date(data.expiresAt));
       setStep("chat");
+      window.scrollTo({ top: 0, behavior: "smooth" });
     },
     onError: (error: Error) => {
       toast({
@@ -84,6 +85,7 @@ export default function Home() {
 
   const handleAcceptTerms = () => {
     setStep("medical-form");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleMedicalDataSubmit = (data: MedicalData, country: string, images: File[]) => {
