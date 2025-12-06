@@ -518,11 +518,22 @@ Esempio di struttura:
 "Ciao ${nickname}! Ho ricevuto le informazioni che mi hai fornito. Vedo che descrivi [ripeti sintomi brevemente]. [Se immagini: Osservo nell'immagine che hai caricato...] [Se PDF: Ho ricevuto anche il documento PDF.] C'è qualcos'altro che vorresti aggiungere prima che ti fornisca delle informazioni di orientamento?"`;
 
       // Send welcome message to AI
+      console.log("[WELCOME] Sending prompt to AI with", imagesToSend.length, "images");
       const aiResponse = await sendMessageToAssistant(welcomePrompt, {
         medicalData: session.medicalData,
         conversationHistory: [],
         images: imagesToSend.length > 0 ? imagesToSend : undefined,
       }, emergencyInfo.emergencyNumber);
+
+      console.log("[WELCOME] AI Response received, length:", aiResponse.response?.length || 0);
+      console.log("[WELCOME] AI Response preview:", aiResponse.response?.substring(0, 200));
+
+      // Ensure we have a valid response
+      if (!aiResponse.response || aiResponse.response.trim() === "") {
+        console.error("[WELCOME] Empty AI response received!");
+        res.status(500).json({ error: "L'AI non ha generato una risposta. Riprova." });
+        return;
+      }
 
       // Create welcome assistant message
       const welcomeMessage: ChatMessage = {
@@ -536,6 +547,7 @@ Esempio di struttura:
       // Save welcome message to session
       await storage.addMessageToSession(sessionId, welcomeMessage);
 
+      console.log("[WELCOME] Message saved, returning to client");
       res.json({
         message: welcomeMessage,
         isEmergency: aiResponse.isEmergency,

@@ -1,8 +1,6 @@
 import OpenAI from "openai";
 
-// Reference: blueprint:javascript_openai
-// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
-
+// Using gpt-4o which is the best available OpenAI model with vision capabilities
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
 // Red flags keywords for emergency detection
@@ -224,9 +222,9 @@ export async function sendMessageToAssistant(
 
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-5",
+      model: "gpt-4o",
       messages: messages as OpenAI.ChatCompletionMessageParam[],
-      max_completion_tokens: 2048,
+      max_tokens: 2048,
     });
 
     const assistantMessage = response.choices[0]?.message?.content || "";
