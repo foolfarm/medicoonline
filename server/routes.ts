@@ -5,6 +5,7 @@ import path from "path";
 import fs from "fs";
 import { randomUUID } from "crypto";
 import Stripe from "stripe";
+import sharp from "sharp";
 import { storage, UPLOADS_PATH } from "./storage";
 import { setupAuth, isAuthenticated, hasActiveSubscription, isAdmin } from "./replitAuth";
 import { sendMessageToAssistant, type SessionImage } from "./anthropic";
@@ -500,7 +501,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const countryCode = session.countryCode || "IT";
       const emergencyInfo = getEmergencyInfo(countryCode);
       
-      // Load session images for AI analysis
+      // Load session images for AI analysis (resize to max 1024px for API limits)
       const sessionImages = await storage.getSessionImages(sessionId);
       const imagesToSend: SessionImage[] = [];
       
@@ -508,11 +509,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           const imagePath = path.join(UPLOADS_PATH, img.filename);
           if (fs.existsSync(imagePath)) {
-            const imageBuffer = fs.readFileSync(imagePath);
-            const base64 = imageBuffer.toString("base64");
+            // Skip PDFs - Claude can't process them visually
+            if (img.mimeType === "application/pdf") {
+              continue;
+            }
+            
+            // Resize image to max 1024px on longest side to stay within API limits
+            const resizedBuffer = await sharp(imagePath)
+              .resize(1024, 1024, { 
+                fit: "inside", 
+                withoutEnlargement: true 
+              })
+              .jpeg({ quality: 80 })
+              .toBuffer();
+            
+            const base64 = resizedBuffer.toString("base64");
             imagesToSend.push({
               base64,
-              mediaType: img.mimeType as SessionImage["mediaType"],
+              mediaType: "image/jpeg",
               originalName: img.originalName,
             });
           }
