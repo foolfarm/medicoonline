@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -10,7 +10,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { ClipboardList, Globe, Upload, X, Image, AlertCircle, Trash2 } from "lucide-react";
+import { ClipboardList, Globe, Upload, X, Image, AlertCircle, Trash2, FileText } from "lucide-react";
 import { AVAILABLE_COUNTRIES } from "@shared/emergency-numbers";
 import type { MedicalData } from "@shared/schema";
 
@@ -34,18 +34,30 @@ const formSchema = z.object({
   countryCode: z.string().default("IT"),
 });
 
-interface UploadedImage {
+interface UploadedFile {
   id: string;
   file: File;
   preview: string;
+  type: "image" | "pdf";
 }
+
+const ACCEPTED_FILE_TYPES = [
+  "image/jpeg",
+  "image/png", 
+  "image/gif",
+  "image/webp",
+  "application/pdf"
+];
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 interface MedicalDataFormProps {
   onSubmit: (data: MedicalData, countryCode: string, images: File[]) => void;
 }
 
 export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
-  const [uploadedImages, setUploadedImages] = useState<UploadedImage[]>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<UploadedFile[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -69,44 +81,85 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
 
   const selectedSex = form.watch("sex");
 
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (!files) return;
-
-    const newImages: UploadedImage[] = [];
+  const processFiles = useCallback((fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    const newFiles: UploadedFile[] = [];
     
-    for (let i = 0; i < files.length && uploadedImages.length + newImages.length < 5; i++) {
-      const file = files[i];
-      if (file.type.startsWith("image/")) {
-        newImages.push({
+    for (const file of files) {
+      if (uploadedFiles.length + newFiles.length >= 5) break;
+      
+      if (!ACCEPTED_FILE_TYPES.includes(file.type)) continue;
+      if (file.size > MAX_FILE_SIZE) continue;
+      
+      const isImage = file.type.startsWith("image/");
+      const isPdf = file.type === "application/pdf";
+      
+      if (isImage || isPdf) {
+        newFiles.push({
           id: crypto.randomUUID(),
           file,
-          preview: URL.createObjectURL(file),
+          preview: isImage ? URL.createObjectURL(file) : "",
+          type: isPdf ? "pdf" : "image",
         });
       }
     }
 
-    setUploadedImages([...uploadedImages, ...newImages]);
-    
+    if (newFiles.length > 0) {
+      setUploadedFiles(prev => [...prev, ...newFiles]);
+    }
+  }, [uploadedFiles.length]);
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (!files) return;
+    processFiles(files);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
   };
 
-  const removeImage = (id: string) => {
-    setUploadedImages(prev => {
-      const imageToRemove = prev.find(img => img.id === id);
-      if (imageToRemove) {
-        URL.revokeObjectURL(imageToRemove.preview);
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+  }, []);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    
+    const files = e.dataTransfer.files;
+    if (files && files.length > 0) {
+      processFiles(files);
+    }
+  }, [processFiles]);
+
+  const removeFile = (id: string) => {
+    setUploadedFiles(prev => {
+      const fileToRemove = prev.find(f => f.id === id);
+      if (fileToRemove && fileToRemove.preview) {
+        URL.revokeObjectURL(fileToRemove.preview);
       }
-      return prev.filter(img => img.id !== id);
+      return prev.filter(f => f.id !== id);
     });
   };
 
   const handleFormSubmit = (data: z.infer<typeof formSchema>) => {
     const { countryCode, ...medicalData } = data;
-    const imageFiles = uploadedImages.map(img => img.file);
-    onSubmit(medicalData as MedicalData, countryCode, imageFiles);
+    const files = uploadedFiles.map(f => f.file);
+    onSubmit(medicalData as MedicalData, countryCode, files);
   };
 
   return (
@@ -416,88 +469,107 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                 />
 
                 <div className="space-y-3">
-                  <FormLabel>Allega immagini (opzionale)</FormLabel>
-                  <div className="border-2 border-dashed rounded-xl p-6 text-center hover:border-primary/50 transition-colors bg-muted/30">
+                  <FormLabel>Allega file (opzionale)</FormLabel>
+                  <div 
+                    className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors ${
+                      isDragging 
+                        ? "border-primary bg-primary/10" 
+                        : "border-border hover:border-primary/50 bg-muted/30"
+                    }`}
+                    onDragEnter={handleDragEnter}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                    data-testid="dropzone-files"
+                  >
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="image/jpeg,image/png,image/gif,image/webp"
+                      accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
                       multiple
-                      onChange={handleImageUpload}
+                      onChange={handleFileUpload}
                       className="hidden"
-                      id="image-upload"
-                      data-testid="input-image-upload"
+                      id="file-upload"
+                      data-testid="input-file-upload"
                     />
-                    <label htmlFor="image-upload" className="cursor-pointer">
+                    <label htmlFor="file-upload" className="cursor-pointer">
                       <div className="flex flex-col items-center gap-3">
-                        <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center">
-                          <Upload className="h-6 w-6 text-primary" />
+                        <div className={`w-14 h-14 rounded-full flex items-center justify-center ${
+                          isDragging ? "bg-primary/20" : "bg-primary/10"
+                        }`}>
+                          <Upload className={`h-6 w-6 ${isDragging ? "text-primary animate-bounce" : "text-primary"}`} />
                         </div>
                         <div>
                           <p className="font-medium text-foreground">
-                            Clicca per caricare immagini
+                            {isDragging ? "Rilascia i file qui" : "Trascina o clicca per caricare"}
                           </p>
                           <p className="text-sm text-muted-foreground mt-1">
-                            JPEG, PNG, GIF, WebP • Max 10MB per immagine • Max 5 immagini
+                            Immagini (JPEG, PNG, GIF, WebP) o PDF • Max 10MB • Max 5 file
                           </p>
                         </div>
-                        {uploadedImages.length < 5 && (
+                        {uploadedFiles.length < 5 && !isDragging && (
                           <Button type="button" variant="outline" size="sm" className="mt-2">
-                            <Image className="h-4 w-4 mr-2" />
-                            Seleziona immagini
+                            <Upload className="h-4 w-4 mr-2" />
+                            Seleziona file
                           </Button>
                         )}
                       </div>
                     </label>
                   </div>
 
-                  {uploadedImages.length > 0 && (
+                  {uploadedFiles.length > 0 && (
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-medium">
-                          Immagini caricate ({uploadedImages.length}/5)
+                          File caricati ({uploadedFiles.length}/5)
                         </span>
-                        {uploadedImages.length > 0 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              uploadedImages.forEach(img => URL.revokeObjectURL(img.preview));
-                              setUploadedImages([]);
-                            }}
-                            className="text-destructive hover:text-destructive"
-                            data-testid="button-remove-all-images"
-                          >
-                            <Trash2 className="h-4 w-4 mr-1" />
-                            Rimuovi tutte
-                          </Button>
-                        )}
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            uploadedFiles.forEach(f => {
+                              if (f.preview) URL.revokeObjectURL(f.preview);
+                            });
+                            setUploadedFiles([]);
+                          }}
+                          className="text-destructive hover:text-destructive"
+                          data-testid="button-remove-all-files"
+                        >
+                          <Trash2 className="h-4 w-4 mr-1" />
+                          Rimuovi tutti
+                        </Button>
                       </div>
                       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                        {uploadedImages.map((image) => (
+                        {uploadedFiles.map((file) => (
                           <div
-                            key={image.id}
+                            key={file.id}
                             className="relative group rounded-lg overflow-hidden border bg-muted"
                           >
-                            <img
-                              src={image.preview}
-                              alt={image.file.name}
-                              className="w-full h-24 object-cover"
-                            />
+                            {file.type === "image" ? (
+                              <img
+                                src={file.preview}
+                                alt={file.file.name}
+                                className="w-full h-24 object-cover"
+                              />
+                            ) : (
+                              <div className="w-full h-24 flex items-center justify-center bg-destructive/10">
+                                <FileText className="h-10 w-10 text-destructive" />
+                              </div>
+                            )}
                             <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                               <Button
                                 type="button"
                                 variant="destructive"
                                 size="icon"
-                                onClick={() => removeImage(image.id)}
-                                data-testid={`button-remove-image-${image.id}`}
+                                onClick={() => removeFile(file.id)}
+                                data-testid={`button-remove-file-${file.id}`}
                               >
                                 <X className="h-4 w-4" />
                               </Button>
                             </div>
                             <div className="absolute bottom-0 left-0 right-0 bg-black/60 px-2 py-1">
-                              <p className="text-xs text-white truncate">{image.file.name}</p>
+                              <p className="text-xs text-white truncate">{file.file.name}</p>
                             </div>
                           </div>
                         ))}
@@ -508,8 +580,8 @@ export function MedicalDataForm({ onSubmit }: MedicalDataFormProps) {
                   <div className="flex items-start gap-2 p-3 rounded-lg bg-warning/10 border border-warning/20">
                     <AlertCircle className="h-4 w-4 text-warning flex-shrink-0 mt-0.5" />
                     <p className="text-xs text-muted-foreground">
-                      <strong className="text-warning">Privacy garantita:</strong> Le immagini verranno 
-                      automaticamente eliminate al termine della sessione di 15 minuti insieme a tutti gli altri dati.
+                      <strong className="text-warning">Privacy garantita:</strong> I file verranno 
+                      automaticamente eliminati al termine della sessione di 15 minuti insieme a tutti gli altri dati.
                     </p>
                   </div>
                 </div>
